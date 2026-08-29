@@ -49,6 +49,67 @@ type ProductModalProps = {
 
 type ProductModalContentProps = Omit<ProductModalProps, "open">;
 
+const WEEKDAYS = [
+  { value: 0, label: "Domingo", short: "Dom" },
+  { value: 1, label: "Segunda-feira", short: "Seg" },
+  { value: 2, label: "Terça-feira", short: "Ter" },
+  { value: 3, label: "Quarta-feira", short: "Qua" },
+  { value: 4, label: "Quinta-feira", short: "Qui" },
+  { value: 5, label: "Sexta-feira", short: "Sex" },
+  { value: 6, label: "Sábado", short: "Sáb" },
+];
+
+const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+
+
+function normalizeMoney(value: string | number) {
+  const raw = String(value ?? "")
+    .replace("R$", "")
+    .trim();
+
+  if (!raw) {
+    return 0;
+  }
+
+  if (raw.includes(",")) {
+    return Number(
+      raw
+        .replace(/\./g, "")
+        .replace(",", "."),
+    );
+  }
+
+  return Number(raw);
+}
+
+function formatMoneyInput(value: string) {
+  const digits = value.replace(/\D/g, "");
+
+  if (!digits) {
+    return "";
+  }
+
+  const numericValue = Number(digits) / 100;
+
+  return numericValue.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatMoneyForInput(value: string | number) {
+  const numericValue = normalizeMoney(value);
+
+  if (!Number.isFinite(numericValue)) {
+    return "";
+  }
+
+  return numericValue.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 function ProductModalContent({
   mode,
   restaurantId,
@@ -61,16 +122,21 @@ function ProductModalContent({
 
   const [name, setName] = useState(product?.name ?? "");
   const [categoryId, setCategoryId] = useState(product?.category_id ?? "");
-  const [price, setPrice] = useState(product ? String(product.price) : "");
+  const [price, setPrice] = useState(
+    product ? formatMoneyForInput(product.price) : "",
+  );
   const [description, setDescription] = useState(product?.description ?? "");
   const [imageUrl, setImageUrl] = useState(product?.image_url ?? "");
   const [videoUrl, setVideoUrl] = useState(product?.video_url ?? "");
 
   const [active, setActive] = useState(product?.is_active ?? true);
-  const [isPromotion, setIsPromotion] = useState(
-    product?.is_promotion ?? false,
+
+  const [availableWeekdays, setAvailableWeekdays] = useState<number[]>(
+    Array.isArray(product?.available_weekdays) &&
+      product.available_weekdays.length > 0
+      ? product.available_weekdays.map(Number)
+      : ALL_WEEKDAYS,
   );
-  const [isNew, setIsNew] = useState(product?.is_new ?? false);
 
   const [loading, setLoading] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
@@ -79,13 +145,7 @@ function ProductModalContent({
   const isUploading = imageUploading || videoUploading;
 
   function getNormalizedPrice() {
-    const normalizedPrice = price
-      .replace("R$", "")
-      .replace(/\./g, "")
-      .replace(",", ".")
-      .trim();
-
-    return Number(normalizedPrice);
+    return normalizeMoney(price);
   }
 
   async function handleImageFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -184,6 +244,24 @@ function ProductModalContent({
     setVideoUrl("");
   }
 
+  function toggleWeekday(day: number) {
+    setAvailableWeekdays((current) => {
+      if (current.includes(day)) {
+        return current.filter((item) => item !== day);
+      }
+
+      return [...current, day].sort((a, b) => a - b);
+    });
+  }
+
+  function selectAllWeekdays() {
+    setAvailableWeekdays(ALL_WEEKDAYS);
+  }
+
+  function selectBusinessDays() {
+    setAvailableWeekdays([1, 2, 3, 4, 5]);
+  }
+
   async function handleSubmit() {
     try {
       if (!name.trim()) {
@@ -203,6 +281,11 @@ function ProductModalContent({
         return;
       }
 
+      if (availableWeekdays.length === 0) {
+        alert("Selecione pelo menos um dia da semana");
+        return;
+      }
+
       setLoading(true);
 
       const productPayload = {
@@ -212,8 +295,7 @@ function ProductModalContent({
         price: numericPrice,
         image_url: imageUrl.trim() || undefined,
         video_url: videoUrl.trim() || undefined,
-        is_promotion: isPromotion,
-        is_new: isNew,
+        available_weekdays: availableWeekdays,
       };
 
       if (isCreate) {
@@ -254,9 +336,9 @@ function ProductModalContent({
   }
 
   return (
-    <DialogContent className="!max-w-none max-h-[90vh] w-[760px] overflow-y-auto overflow-x-hidden rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-2xl">
+    <DialogContent className="!max-w-[760px] max-h-[94dvh] w-[calc(100vw-1rem)] overflow-y-auto overflow-x-hidden rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl sm:w-[calc(100vw-2rem)] sm:p-6">
       <DialogHeader>
-        <DialogTitle className="text-2xl font-bold text-card-foreground">
+        <DialogTitle className="pr-8 text-xl font-bold text-card-foreground sm:text-2xl">
           {isCreate ? "Novo produto" : "Editar produto"}
         </DialogTitle>
 
@@ -267,7 +349,7 @@ function ProductModalContent({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="mt-6 border-b border-border">
+      <div className="mt-5 border-b border-border sm:mt-6">
         <div className="flex gap-8">
           <span className="border-b-2 border-primary pb-3 text-sm font-medium text-primary">
             Informações gerais
@@ -275,8 +357,8 @@ function ProductModalContent({
         </div>
       </div>
 
-      <div className="mt-6 space-y-6">
-        <div className="grid grid-cols-2 gap-6">
+      <div className="mt-5 space-y-5 sm:mt-6 sm:space-y-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
           <div className="space-y-2">
             <Label>Nome do produto *</Label>
 
@@ -309,7 +391,8 @@ function ProductModalContent({
               <SelectContent>
                 {categories.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
-                    {category.emoji || "📂"} {category.name}
+                    {category.emoji ? `${category.emoji} ` : ""}
+                    {category.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -326,9 +409,13 @@ function ProductModalContent({
             <Label>Preço *</Label>
 
             <Input
-              placeholder="Ex.: 49.90"
+              type="text"
+              inputMode="numeric"
+              placeholder="Ex.: 49,90"
               value={price}
-              onChange={(event) => setPrice(event.target.value)}
+              onChange={(event) =>
+                setPrice(formatMoneyInput(event.target.value))
+              }
               className="border-border bg-background text-foreground placeholder:text-muted-foreground"
             />
           </div>
@@ -345,32 +432,70 @@ function ProductModalContent({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label>Promoção</Label>
+        </div>
 
-            <div className="flex h-10 items-center gap-3">
-              <Switch
-                checked={isPromotion}
-                onCheckedChange={setIsPromotion}
-              />
+        <div className="space-y-3 rounded-xl border border-border bg-background/40 p-4">
+          <div>
+            <Label>
+              Dias disponíveis <span className="text-red-500">*</span>
+            </Label>
 
-              <span className="text-sm text-muted-foreground">
-                {isPromotion ? "Em promoção" : "Produto normal"}
-              </span>
-            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              O produto só aparecerá no cardápio nos dias selecionados.
+            </p>
           </div>
 
-          <div className="space-y-2">
-            <Label>Lançamento</Label>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={selectAllWeekdays}
+              disabled={loading || isUploading}
+            >
+              Todos os dias
+            </Button>
 
-            <div className="flex h-10 items-center gap-3">
-              <Switch checked={isNew} onCheckedChange={setIsNew} />
-
-              <span className="text-sm text-muted-foreground">
-                {isNew ? "Marcado como novo" : "Produto comum"}
-              </span>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={selectBusinessDays}
+              disabled={loading || isUploading}
+            >
+              Segunda a sexta
+            </Button>
           </div>
+
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+            {WEEKDAYS.map((day) => {
+              const selected = availableWeekdays.includes(day.value);
+
+              return (
+                <button
+                  key={day.value}
+                  type="button"
+                  title={day.label}
+                  onClick={() => toggleWeekday(day.value)}
+                  disabled={loading || isUploading}
+                  className={`rounded-xl border px-2 py-3 text-sm font-medium transition ${
+                    selected
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-foreground hover:bg-accent"
+                  }`}
+                >
+                  {day.short}
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            {availableWeekdays.length}{" "}
+            {availableWeekdays.length === 1
+              ? "dia selecionado"
+              : "dias selecionados"}
+          </p>
         </div>
 
         <div>
@@ -379,7 +504,7 @@ function ProductModalContent({
           <Textarea
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            className="h-[140px] w-full resize-none border-border bg-background text-foreground placeholder:text-muted-foreground"
+            className="h-[120px] w-full resize-none border-border bg-background text-foreground placeholder:text-muted-foreground sm:h-[140px]"
             placeholder="Descreva os ingredientes, preparo e detalhes do produto..."
           />
         </div>
@@ -415,14 +540,14 @@ function ProductModalContent({
               {imageUrl ? (
                 <div className="space-y-4">
                   <div
-                    className="h-48 w-full rounded-xl border border-border bg-cover bg-center bg-no-repeat"
+                    className="h-40 w-full rounded-xl border border-border bg-cover bg-center bg-no-repeat sm:h-48"
                     style={{
                       backgroundImage: `url(${imageUrl})`,
                     }}
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="max-w-[470px] truncate text-xs text-muted-foreground">
+                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                       {imageUrl}
                     </p>
 
@@ -431,7 +556,7 @@ function ProductModalContent({
                       variant="outline"
                       onClick={handleRemoveImage}
                       disabled={loading || isUploading}
-                      className="border-red-200 bg-transparent text-red-600 hover:bg-red-50 hover:text-red-700"
+                      className="w-full border-red-200 bg-transparent text-red-600 hover:bg-red-50 hover:text-red-700 sm:w-auto"
                     >
                       <X size={16} />
                       Remover imagem
@@ -516,11 +641,11 @@ function ProductModalContent({
                   <video
                     src={videoUrl}
                     controls
-                    className="h-56 w-full rounded-xl border border-border bg-black object-contain"
+                    className="h-44 w-full rounded-xl border border-border bg-black object-contain sm:h-56"
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="max-w-[470px] truncate text-xs text-muted-foreground">
+                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                       {videoUrl}
                     </p>
 
@@ -529,7 +654,7 @@ function ProductModalContent({
                       variant="outline"
                       onClick={handleRemoveVideo}
                       disabled={loading || isUploading}
-                      className="border-red-200 bg-transparent text-red-600 hover:bg-red-50 hover:text-red-700"
+                      className="w-full border-red-200 bg-transparent text-red-600 hover:bg-red-50 hover:text-red-700 sm:w-auto"
                     >
                       <X size={16} />
                       Remover vídeo
@@ -581,20 +706,20 @@ function ProductModalContent({
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
             disabled={loading || isUploading}
-            className="border-border bg-transparent text-foreground hover:bg-accent hover:text-foreground"
+            className="w-full border-border bg-transparent text-foreground hover:bg-accent hover:text-foreground sm:w-auto"
           >
             Cancelar
           </Button>
 
           <Button
             onClick={handleSubmit}
-            disabled={loading || isUploading || categories.length === 0}
-            className="bg-primary text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={loading || isUploading || categories.length === 0 || availableWeekdays.length === 0}
+            className="w-full bg-primary text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {loading
               ? "Salvando..."

@@ -233,10 +233,12 @@ export default function CategoriesPage() {
       <main className="min-h-screen bg-background">
         <AdminSidebar />
 
-        <section className="ml-64 min-h-screen p-8">
-          <p className="text-sm text-muted-foreground">
-            Carregando restaurante...
-          </p>
+        <section className="min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
+          <div className="mx-auto w-full max-w-[1600px]">
+            <p className="text-sm text-muted-foreground">
+              Carregando restaurante...
+            </p>
+          </div>
         </section>
       </main>
     );
@@ -274,12 +276,15 @@ export default function CategoriesPage() {
         type={actionType}
       />
 
-      <section className="ml-64 min-h-screen p-8">
-        <header className="mb-8 flex items-start justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Categorias</h1>
+      <section className="min-w-0 min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
+        <div className="mx-auto w-full max-w-[1600px]">
+        <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
+              Categorias
+            </h1>
 
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 break-words text-sm text-muted-foreground">
               Organize o cardápio de {restaurant.name}.
             </p>
 
@@ -295,14 +300,14 @@ export default function CategoriesPage() {
           <Button
             onClick={handleOpenCreateModal}
             disabled={restaurantIsBlocked}
-            className="h-11 rounded-xl bg-primary px-5 text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 w-full rounded-xl bg-primary px-5 text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             <Plus size={18} />
             Nova categoria
           </Button>
         </header>
 
-        <div className="mb-6 w-full max-w-sm">
+        <div className="mb-5 w-full sm:mb-6 sm:max-w-sm">
           <div className="relative">
             <Search
               size={18}
@@ -318,21 +323,23 @@ export default function CategoriesPage() {
           </div>
         </div>
 
-        <CategoryTable
-          categories={filteredCategories}
-          loading={loading}
-          onEdit={handleOpenEditModal}
-          onDelete={handleOpenDeleteModal}
-          onToggle={handleToggleCategory}
-        />
+        <div className="min-w-0">
+          <CategoryTable
+            categories={filteredCategories}
+            loading={loading}
+            onEdit={handleOpenEditModal}
+            onDelete={handleOpenDeleteModal}
+            onToggle={handleToggleCategory}
+          />
+        </div>
 
-        <footer className="mt-6 flex items-center justify-between text-sm text-muted-foreground">
-          <p>
+        <footer className="mt-6 flex flex-col gap-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-center sm:text-left">
             Mostrando {filteredCategories.length} de {categories.length}{" "}
             categorias
           </p>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-center gap-2 sm:justify-end">
             <button className="rounded-xl border border-border bg-card p-3 text-muted-foreground hover:bg-accent">
               <ChevronLeft size={18} />
             </button>
@@ -346,6 +353,7 @@ export default function CategoriesPage() {
             </button>
           </div>
         </footer>
+        </div>
       </section>
     </main>
   );

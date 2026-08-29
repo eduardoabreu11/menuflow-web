@@ -10,11 +10,20 @@ import RecentProducts from "./_components/recentProducts";
 import ProductModal from "./_components/productModal";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
+
 import type { ProductTableItem } from "@/components/ProductTable";
 
-import { CircleCheck, Folder, ShoppingBag } from "lucide-react";
+import {
+  CircleCheck,
+  CircleOff,
+  Folder,
+  ShoppingBag,
+} from "lucide-react";
 
-import { getCategories, type Category } from "@/services/categoryService";
+import {
+  getCategories,
+  type Category,
+} from "@/services/categoryService";
 
 import {
   getDashboardStats,
@@ -34,10 +43,18 @@ import {
   type Restaurant,
 } from "@/services/restaurantService";
 
+type ActionDialogType =
+  | "success"
+  | "error"
+  | "warning"
+  | "info"
+  | "danger";
+
 export default function AdminPage() {
   const router = useRouter();
 
-  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+  const [restaurant, setRestaurant] =
+    useState<Restaurant | null>(null);
 
   const [stats, setStats] = useState({
     categories: 0,
@@ -45,59 +62,142 @@ export default function AdminPage() {
     activeProducts: 0,
   });
 
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [recentProducts, setRecentProducts] = useState<RecentProduct[]>([]);
+  const inactiveProducts = Math.max(
+    stats.products - stats.activeProducts,
+    0,
+  );
 
-  const [loadingDashboard, setLoadingDashboard] = useState(true);
-  const [loadingRecentProducts, setLoadingRecentProducts] = useState(true);
+  const [categories, setCategories] =
+    useState<Category[]>([]);
 
-  const [openProductModal, setOpenProductModal] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [recentProducts, setRecentProducts] =
+    useState<RecentProduct[]>([]);
 
-  const [openDeleteModal, setOpenDeleteModal] = useState(false);
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [loadingDashboard, setLoadingDashboard] =
+    useState(true);
 
-  const [openActionDialog, setOpenActionDialog] = useState(false);
-  const [actionTitle, setActionTitle] = useState("");
-  const [actionDescription, setActionDescription] = useState("");
-  const [actionType, setActionType] = useState<"success" | "danger">("success");
+  const [
+    loadingRecentProducts,
+    setLoadingRecentProducts,
+  ] = useState(true);
 
-  async function loadDashboard(restaurantId: string) {
+  const [
+    openProductModal,
+    setOpenProductModal,
+  ] = useState(false);
+
+  const [
+    selectedProduct,
+    setSelectedProduct,
+  ] = useState<Product | null>(null);
+
+  const [
+    openDeleteModal,
+    setOpenDeleteModal,
+  ] = useState(false);
+
+  const [deleteLoading, setDeleteLoading] =
+    useState(false);
+
+  const [
+    openActionDialog,
+    setOpenActionDialog,
+  ] = useState(false);
+
+  const [actionTitle, setActionTitle] =
+    useState("");
+
+  const [
+    actionDescription,
+    setActionDescription,
+  ] = useState("");
+
+  const [actionType, setActionType] =
+    useState<ActionDialogType>("success");
+
+  function showActionDialog(
+    type: ActionDialogType,
+    title: string,
+    description: string,
+  ) {
+    setActionType(type);
+    setActionTitle(title);
+    setActionDescription(description);
+    setOpenActionDialog(true);
+  }
+
+  function showError(
+    error: unknown,
+    fallbackMessage: string,
+  ) {
+    console.error(error);
+
+    showActionDialog(
+      "error",
+      "Não foi possível concluir",
+      error instanceof Error
+        ? error.message
+        : fallbackMessage,
+    );
+  }
+
+  async function loadDashboard(
+    restaurantId: string,
+  ) {
     try {
       setLoadingDashboard(true);
 
-      const data = await getDashboardStats(restaurantId);
+      const data =
+        await getDashboardStats(
+          restaurantId,
+        );
 
       setStats(data);
     } catch (error) {
-      console.error(error);
-      alert("Erro ao carregar dashboard");
+      showError(
+        error,
+        "Erro ao carregar o dashboard.",
+      );
     } finally {
       setLoadingDashboard(false);
     }
   }
 
-  async function loadCategories(restaurantId: string) {
+  async function loadCategories(
+    restaurantId: string,
+  ) {
     try {
-      const data = await getCategories(restaurantId);
+      const data =
+        await getCategories(
+          restaurantId,
+        );
 
       setCategories(data);
     } catch (error) {
-      console.error(error);
-      alert("Erro ao carregar categorias");
+      showError(
+        error,
+        "Erro ao carregar as categorias.",
+      );
     }
   }
 
-  async function loadRecentProducts(restaurantId: string) {
+  async function loadRecentProducts(
+    restaurantId: string,
+  ) {
     try {
       setLoadingRecentProducts(true);
 
-      const data = await getRecentProducts(restaurantId);
+      const data =
+        await getRecentProducts(
+          restaurantId,
+        );
 
       setRecentProducts(data);
     } catch (error) {
-      console.error(error);
-      alert("Erro ao carregar últimos produtos");
+      showError(
+        error,
+        "Erro ao carregar os últimos produtos.",
+      );
     } finally {
       setLoadingRecentProducts(false);
     }
@@ -108,43 +208,62 @@ export default function AdminPage() {
 
     await Promise.all([
       loadDashboard(restaurant.id),
-      loadRecentProducts(restaurant.id),
+      loadRecentProducts(
+        restaurant.id,
+      ),
     ]);
   }
 
-  async function handleToggleProduct(product: ProductTableItem) {
+  async function handleToggleProduct(
+    product: ProductTableItem,
+  ) {
     if (!restaurant) return;
 
     try {
       if (product.is_active) {
         await disableProduct(product.id);
 
-        setActionTitle("Produto inativado");
-        setActionDescription("O produto foi inativado com sucesso.");
+        showActionDialog(
+          "success",
+          "Produto inativado",
+          "O produto foi inativado com sucesso.",
+        );
       } else {
         await activateProduct(product.id);
 
-        setActionTitle("Produto ativado");
-        setActionDescription("O produto foi ativado com sucesso.");
+        showActionDialog(
+          "success",
+          "Produto ativado",
+          "O produto foi ativado com sucesso.",
+        );
       }
 
       await reloadDashboardData();
-
-      setActionType("success");
-      setOpenActionDialog(true);
     } catch (error) {
-      console.error(error);
-      alert("Erro ao alterar status do produto");
+      showError(
+        error,
+        "Erro ao alterar o status do produto.",
+      );
     }
   }
 
-  function handleEditProduct(product: ProductTableItem) {
-    setSelectedProduct(product as unknown as Product);
+  function handleEditProduct(
+    product: ProductTableItem,
+  ) {
+    setSelectedProduct(
+      product as unknown as Product,
+    );
+
     setOpenProductModal(true);
   }
 
-  function handleOpenDeleteProduct(product: ProductTableItem) {
-    setSelectedProduct(product as unknown as Product);
+  function handleOpenDeleteProduct(
+    product: ProductTableItem,
+  ) {
+    setSelectedProduct(
+      product as unknown as Product,
+    );
+
     setOpenDeleteModal(true);
   }
 
@@ -154,15 +273,27 @@ export default function AdminPage() {
     try {
       setDeleteLoading(true);
 
-      await deleteProduct(selectedProduct.id);
+      await deleteProduct(
+        selectedProduct.id,
+      );
 
       await reloadDashboardData();
 
       setOpenDeleteModal(false);
       setSelectedProduct(null);
+
+      showActionDialog(
+        "success",
+        "Produto excluído",
+        "O produto foi excluído com sucesso.",
+      );
     } catch (error) {
-      console.error(error);
-      alert("Erro ao excluir produto");
+      setOpenDeleteModal(false);
+
+      showError(
+        error,
+        "Erro ao excluir o produto.",
+      );
     } finally {
       setDeleteLoading(false);
     }
@@ -170,19 +301,31 @@ export default function AdminPage() {
 
   useEffect(() => {
     async function loadInitialData() {
-      const selectedRestaurant = getSelectedRestaurant();
+      const selectedRestaurant =
+        getSelectedRestaurant();
 
       if (!selectedRestaurant) {
-        router.push("/admin/restaurantes/selecionar");
+        router.push(
+          "/admin/restaurantes/selecionar",
+        );
+
         return;
       }
 
-      setRestaurant(selectedRestaurant);
+      setRestaurant(
+        selectedRestaurant,
+      );
 
       await Promise.all([
-        loadDashboard(selectedRestaurant.id),
-        loadCategories(selectedRestaurant.id),
-        loadRecentProducts(selectedRestaurant.id),
+        loadDashboard(
+          selectedRestaurant.id,
+        ),
+        loadCategories(
+          selectedRestaurant.id,
+        ),
+        loadRecentProducts(
+          selectedRestaurant.id,
+        ),
       ]);
     }
 
@@ -194,7 +337,7 @@ export default function AdminPage() {
       <main className="min-h-screen bg-background">
         <AdminSidebar />
 
-        <section className="ml-64 p-6">
+        <section className="px-4 pb-6 pt-20 sm:px-6 lg:ml-64 lg:pt-6 xl:px-8">
           <p className="text-sm text-muted-foreground">
             Carregando restaurante...
           </p>
@@ -236,13 +379,14 @@ export default function AdminPage() {
         onOpenChange={setOpenActionDialog}
       />
 
-      <section className="ml-64 p-6">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground">
+      <section className="min-w-0 px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:pt-6 xl:px-8">
+        <div className="mx-auto w-full max-w-[1600px]">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="break-words text-2xl font-bold text-foreground sm:text-3xl">
             Olá, {restaurant.name}! 👋
           </h1>
 
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             Aqui está um resumo do seu cardápio.
           </p>
         </div>
@@ -253,7 +397,7 @@ export default function AdminPage() {
           </p>
         )}
 
-        <div className="flex flex-wrap justify-center gap-6">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4 xl:gap-6">
           <DashboardCard
             title="Categorias"
             value={stats.categories}
@@ -266,16 +410,30 @@ export default function AdminPage() {
             title="Produtos"
             value={stats.products}
             description="Total de produtos"
-            icon={<ShoppingBag size={24} />}
-            iconBg="bg-emerald-600"
+            icon={
+              <ShoppingBag size={24} />
+            }
+            iconBg="bg-black"
           />
 
           <DashboardCard
             title="Produtos ativos"
             value={stats.activeProducts}
             description="Produtos publicados"
-            icon={<CircleCheck size={24} />}
-            iconBg="bg-orange-500"
+            icon={
+              <CircleCheck size={24} />
+            }
+            iconBg="bg-primary"
+          />
+
+          <DashboardCard
+            title="Produtos inativos"
+            value={inactiveProducts}
+            description="Produtos ocultos"
+            icon={
+              <CircleOff size={24} />
+            }
+            iconBg="bg-zinc-700"
           />
         </div>
 
@@ -283,11 +441,20 @@ export default function AdminPage() {
 
         <RecentProducts
           products={recentProducts}
-          loading={loadingRecentProducts}
-          onEditProduct={handleEditProduct}
-          onDeleteProduct={handleOpenDeleteProduct}
-          onToggleProduct={handleToggleProduct}
+          loading={
+            loadingRecentProducts
+          }
+          onEditProduct={
+            handleEditProduct
+          }
+          onDeleteProduct={
+            handleOpenDeleteProduct
+          }
+          onToggleProduct={
+            handleToggleProduct
+          }
         />
+        </div>
       </section>
     </main>
   );

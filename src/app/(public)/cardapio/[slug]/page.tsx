@@ -35,7 +35,9 @@ type Category = {
 type BannerType = {
   id: string;
   image_url: string;
-  is_active?: boolean;
+  mobile_image_url: string | null;
+  desktop_is_active: boolean;
+  mobile_is_active: boolean;
 };
 
 type Restaurant = {
@@ -96,7 +98,9 @@ export default function CardapioPage() {
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-white">
-        <p className="text-sm text-zinc-600">Carregando cardápio...</p>
+        <p className="text-sm text-zinc-600">
+          Carregando cardápio...
+        </p>
       </main>
     );
   }
@@ -104,14 +108,18 @@ export default function CardapioPage() {
   if (!menu) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-white">
-        <p className="text-sm text-zinc-600">Cardápio não encontrado.</p>
+        <p className="text-sm text-zinc-600">
+          Cardápio não encontrado.
+        </p>
       </main>
     );
   }
 
-  const activeBanners = menu.banners
-    .filter((banner) => banner.is_active !== false)
-    .map((banner) => banner.image_url);
+  const activeBanners = menu.banners.filter(
+    (banner) =>
+      banner.desktop_is_active ||
+      banner.mobile_is_active,
+  );
 
   const activeCategories = menu.categories
     .filter((category) => category.is_active !== false)
@@ -133,7 +141,7 @@ export default function CardapioPage() {
         restaurant={menu.restaurant}
       />
 
-      <Banner images={activeBanners} />
+      <Banner banners={activeBanners} />
 
       <RestaurantInfo restaurant={menu.restaurant} />
 
@@ -141,7 +149,10 @@ export default function CardapioPage() {
         <CategoryTabs categories={activeCategories} />
 
         {activeCategories.map((category) => (
-          <ProductSection key={category.id} category={category} />
+          <ProductSection
+            key={category.id}
+            category={category}
+          />
         ))}
       </section>
     </main>

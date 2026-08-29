@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
+
 import { Geist, Geist_Mono } from "next/font/google";
+
 import "../styles/globals.css";
 
 import { AuthProvider } from "@/context/AuthContext";
+import { FeedbackProvider } from "@/context/FeedbackContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,14 +19,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MenuFlow",
+  title: "Serviu",
   description: "Sistema de cardápio digital",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode;
+  children: ReactNode;
 }>) {
   return (
     <html
@@ -30,7 +34,11 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <FeedbackProvider>
+            {children}
+          </FeedbackProvider>
+        </AuthProvider>
       </body>
     </html>
   );

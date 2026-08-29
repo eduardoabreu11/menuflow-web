@@ -2,13 +2,13 @@
 
 import {
   createContext,
-  ReactNode,
   useCallback,
   useContext,
   useEffect,
   useMemo,
   useState,
 } from "react";
+import type { ReactNode } from "react";
 
 import {
   getMe,
@@ -43,16 +43,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const clearSession = useCallback(() => {
+    setUser(null);
+    clearSelectedRestaurant();
+  }, []);
+
   const refreshUser = useCallback(async () => {
     try {
       const me = await getMe();
-
       setUser(me);
-    } catch {
-      setUser(null);
-      clearSelectedRestaurant();
+    } catch (error) {
+      console.error("Não foi possível atualizar a sessão:", error);
+      clearSession();
+      throw error;
     }
-  }, []);
+  }, [clearSession]);
 
   async function signIn(data: LoginData) {
     const result = await loginRequest(data);
@@ -67,8 +72,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       await logoutRequest();
     } finally {
-      clearSelectedRestaurant();
-      setUser(null);
+      clearSession();
     }
   }
 
@@ -94,7 +98,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     }
 
-    loadUser();
+    void loadUser();
 
     return () => {
       isMounted = false;
@@ -113,7 +117,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     [user, loading, refreshUser],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

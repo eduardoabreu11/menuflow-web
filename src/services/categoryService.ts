@@ -6,22 +6,26 @@ export type Category = {
   name: string;
   emoji: string | null;
   sort_order: number;
+  available_weekdays: number[];
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  products_count?: number;
 };
 
 type CreateCategoryData = {
   restaurant_id: string;
   name: string;
-  emoji?: string;
+  emoji?: string | null;
   sort_order?: number;
+  available_weekdays?: number[];
 };
 
 type UpdateCategoryData = {
   name?: string;
-  emoji?: string;
+  emoji?: string | null;
   sort_order?: number;
+  available_weekdays?: number[];
 };
 
 export async function getCategories(
@@ -36,7 +40,10 @@ export async function getCategories(
 
   if (!response.ok) {
     throw new Error(
-      await getApiErrorMessage(response, "Erro ao buscar categorias"),
+      await getApiErrorMessage(
+        response,
+        "Erro ao buscar categorias",
+      ),
     );
   }
 
@@ -46,14 +53,20 @@ export async function getCategories(
 export async function createCategory(
   data: CreateCategoryData,
 ): Promise<Category> {
-  const response = await apiFetch("/categories", {
-    method: "POST",
-    body: JSON.stringify(data),
-  });
+  const response = await apiFetch(
+    "/categories",
+    {
+      method: "POST",
+      body: JSON.stringify(data),
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
-      await getApiErrorMessage(response, "Erro ao criar categoria"),
+      await getApiErrorMessage(
+        response,
+        "Erro ao criar categoria",
+      ),
     );
   }
 
@@ -64,56 +77,86 @@ export async function updateCategory(
   id: string,
   data: UpdateCategoryData,
 ): Promise<Category> {
-  const response = await apiFetch(`/categories/${id}`, {
-    method: "PATCH",
-    body: JSON.stringify(data),
-  });
+  const response = await apiFetch(
+    `/categories/${id}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
-      await getApiErrorMessage(response, "Erro ao atualizar categoria"),
+      await getApiErrorMessage(
+        response,
+        "Erro ao atualizar categoria",
+      ),
     );
   }
 
   return response.json();
 }
 
-export async function activateCategory(id: string): Promise<Category> {
-  const response = await apiFetch(`/categories/${id}/activate`, {
-    method: "PATCH",
-  });
+export async function activateCategory(
+  id: string,
+): Promise<Category> {
+  const response = await apiFetch(
+    `/categories/${id}/activate`,
+    {
+      method: "PATCH",
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
-      await getApiErrorMessage(response, "Erro ao ativar categoria"),
+      await getApiErrorMessage(
+        response,
+        "Erro ao ativar categoria",
+      ),
     );
   }
 
   return response.json();
 }
 
-export async function disableCategory(id: string): Promise<Category> {
-  const response = await apiFetch(`/categories/${id}/disable`, {
-    method: "PATCH",
-  });
+export async function disableCategory(
+  id: string,
+): Promise<Category> {
+  const response = await apiFetch(
+    `/categories/${id}/disable`,
+    {
+      method: "PATCH",
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
-      await getApiErrorMessage(response, "Erro ao desativar categoria"),
+      await getApiErrorMessage(
+        response,
+        "Erro ao desativar categoria",
+      ),
     );
   }
 
   return response.json();
 }
 
-export async function deleteCategory(id: string): Promise<void> {
-  const response = await apiFetch(`/categories/${id}`, {
-    method: "DELETE",
-  });
+export async function deleteCategory(
+  id: string,
+): Promise<void> {
+  const response = await apiFetch(
+    `/categories/${id}`,
+    {
+      method: "DELETE",
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
-      await getApiErrorMessage(response, "Erro ao excluir categoria"),
+      await getApiErrorMessage(
+        response,
+        "Erro ao excluir categoria",
+      ),
     );
   }
 }

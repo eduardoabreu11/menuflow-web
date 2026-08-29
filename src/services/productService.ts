@@ -9,6 +9,7 @@ export type Product = {
   price: string;
   image_url: string | null;
   video_url: string | null;
+  available_weekdays: number[];
   is_active: boolean;
   is_promotion: boolean;
   is_new: boolean;
@@ -20,10 +21,11 @@ type CreateProductData = {
   restaurant_id: string;
   category_id: string;
   name: string;
-  description?: string;
+  description?: string | null;
   price: number;
-  image_url?: string;
-  video_url?: string;
+  image_url?: string | null;
+  video_url?: string | null;
+  available_weekdays?: number[];
   is_promotion?: boolean;
   is_new?: boolean;
 };
@@ -31,10 +33,11 @@ type CreateProductData = {
 type UpdateProductData = {
   category_id?: string;
   name?: string;
-  description?: string;
+  description?: string | null;
   price?: number;
-  image_url?: string;
-  video_url?: string;
+  image_url?: string | null;
+  video_url?: string | null;
+  available_weekdays?: number[];
   is_promotion?: boolean;
   is_new?: boolean;
 };

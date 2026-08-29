@@ -19,16 +19,24 @@ interface ProductSectionProps {
   category: Category;
 }
 
-export default function ProductSection({ category }: ProductSectionProps) {
+export default function ProductSection({
+  category,
+}: ProductSectionProps) {
   return (
-    <section id={`categoria-${category.id}`} className="scroll-mt-20 py-8">
-      <h2 className="mb-6 text-xl font-bold">
-        {category.emoji ? `${category.emoji} ` : ""}
-        {category.name}
+    <section
+      id={`categoria-${category.id}`}
+      className="scroll-mt-20 py-8"
+    >
+      <h2 className="mb-6 flex items-center gap-2 text-xl font-bold text-zinc-900">
+        {category.emoji && (
+          <span>{category.emoji}</span>
+        )}
+
+        <span>{category.name}</span>
       </h2>
 
       {category.products.length === 0 ? (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-zinc-500">
           Nenhum produto cadastrado nesta categoria.
         </p>
       ) : (
@@ -38,7 +46,9 @@ export default function ProductSection({ category }: ProductSectionProps) {
               key={product.id}
               name={product.name}
               description={product.description ?? ""}
-              price={Number(product.price).toLocaleString("pt-BR", {
+              price={Number(
+                product.price,
+              ).toLocaleString("pt-BR", {
                 style: "currency",
                 currency: "BRL",
               })}

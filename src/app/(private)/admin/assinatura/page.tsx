@@ -1,5 +1,6 @@
 "use client";
 
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -101,12 +102,16 @@ export default function AssinaturaPage() {
       <div className="min-h-screen bg-background text-foreground">
         <AdminSidebar />
 
-        <main className="ml-64 min-h-screen p-8">
-          <h1 className="text-3xl font-bold text-foreground">Assinatura</h1>
+        <main className="min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
+          <div className="mx-auto w-full max-w-[1600px]">
+            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
+              Assinatura
+            </h1>
 
-          <p className="mt-2 text-sm text-muted-foreground">
-            Carregando restaurante...
-          </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Carregando restaurante...
+            </p>
+          </div>
         </main>
       </div>
     );
@@ -116,17 +121,20 @@ export default function AssinaturaPage() {
     <div className="min-h-screen bg-background text-foreground">
       <AdminSidebar />
 
-      <main className="ml-64 min-h-screen p-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground">Assinatura</h1>
+      <main className="min-w-0 min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
+        <div className="mx-auto w-full max-w-[1600px]">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
+            Assinatura
+          </h1>
 
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             Veja o status do seu acesso ao Serviu e as informações do seu plano.
           </p>
         </div>
 
         {restaurant.status === "BLOCKED" && (
-          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+          <div className="mb-5 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700 sm:mb-6 sm:p-5">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
 
             <div>
@@ -140,8 +148,8 @@ export default function AssinaturaPage() {
           </div>
         )}
 
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl border border-border bg-card p-5">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <CreditCard size={20} />
             </div>
@@ -157,7 +165,7 @@ export default function AssinaturaPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <ShieldCheck size={20} />
             </div>
@@ -177,7 +185,7 @@ export default function AssinaturaPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Calendar size={20} />
             </div>
@@ -193,7 +201,7 @@ export default function AssinaturaPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Receipt size={20} />
             </div>
@@ -210,10 +218,10 @@ export default function AssinaturaPage() {
           </div>
         </div>
 
-        <div className={`mt-8 rounded-2xl border p-6 ${statusInfo.cardClass}`}>
+        <div className={`mt-6 rounded-2xl border p-4 sm:mt-8 sm:p-6 ${statusInfo.cardClass}`}>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">
+            <div className="min-w-0">
+              <h2 className="break-words text-lg font-semibold text-foreground">
                 Restaurante: {restaurant.name}
               </h2>
 
@@ -223,12 +231,12 @@ export default function AssinaturaPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap">
               <Button
                 type="button"
                 variant="outline"
                 onClick={handleOpenCardapio}
-                className="border-border bg-card text-foreground hover:bg-accent"
+                className="w-full border-border bg-card text-foreground hover:bg-accent lg:w-auto"
               >
                 <ExternalLink size={16} />
                 Abrir cardápio
@@ -237,7 +245,7 @@ export default function AssinaturaPage() {
               <Button
                 type="button"
                 onClick={handleWhatsAppSupport}
-                className="bg-primary text-primary-foreground hover:opacity-90"
+                className="w-full bg-primary text-primary-foreground hover:opacity-90 lg:w-auto"
               >
                 <MessageCircle size={16} />
                 Falar com suporte
@@ -246,7 +254,7 @@ export default function AssinaturaPage() {
           </div>
         </div>
 
-        <div className="mt-8 rounded-xl border border-border bg-card p-6">
+        <div className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-8 sm:p-6">
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-foreground">
               Histórico de pagamentos
@@ -258,7 +266,7 @@ export default function AssinaturaPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-dashed border-border bg-background p-8 text-center">
+          <div className="rounded-xl border border-dashed border-border bg-background p-5 text-center sm:p-8">
             <Receipt className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
 
             <h3 className="font-semibold text-foreground">
@@ -274,7 +282,7 @@ export default function AssinaturaPage() {
           </div>
         </div>
 
-        <div className="mt-8 rounded-xl border border-border bg-card p-6">
+        <div className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-8 sm:p-6">
           <h2 className="mb-2 text-lg font-semibold text-foreground">
             Gerenciar assinatura
           </h2>
@@ -284,11 +292,11 @@ export default function AssinaturaPage() {
             cancelar assinatura, fale com o suporte.
           </p>
 
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-center">
             <Button
               type="button"
               onClick={handleWhatsAppSupport}
-              className="bg-primary text-primary-foreground hover:opacity-90"
+              className="w-full bg-primary text-primary-foreground hover:opacity-90"
             >
               <MessageCircle size={16} />
               Falar com suporte
@@ -298,12 +306,13 @@ export default function AssinaturaPage() {
               type="button"
               variant="outline"
               onClick={() => router.push("/admin/link")}
-              className="border-border bg-background text-foreground hover:bg-accent"
+              className="w-full border-border bg-background text-foreground hover:bg-accent"
             >
               <ExternalLink size={16} />
               Ver Link & QR Code
             </Button>
           </div>
+        </div>
         </div>
       </main>
     </div>

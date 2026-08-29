@@ -31,30 +31,32 @@ export default function RecentProducts({
   }
 
   return (
-    <section className="mt-8">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-xl font-bold text-card-foreground">
+    <section className="mt-6 min-w-0 sm:mt-8">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-lg font-bold text-card-foreground sm:text-xl">
           Últimos produtos cadastrados
         </h2>
 
         <Link
           href="/admin/produtos"
-          className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-border px-4 text-sm font-medium text-muted-foreground transition hover:bg-accent hover:text-accent-foreground sm:w-auto"
         >
           Ver todos
         </Link>
       </div>
 
-      <ProductTable
-        products={products}
-        loading={loading}
-        showViewButton
-        showToggle
-        formatPrice={formatPrice}
-        onEdit={onEditProduct}
-        onDelete={onDeleteProduct}
-        onToggle={onToggleProduct}
-      />
+      <div className="min-w-0 overflow-x-auto rounded-2xl">
+        <ProductTable
+          products={products}
+          loading={loading}
+          showViewButton
+          showToggle
+          formatPrice={formatPrice}
+          onEdit={onEditProduct}
+          onDelete={onDeleteProduct}
+          onToggle={onToggleProduct}
+        />
+      </div>
     </section>
   );
 }
