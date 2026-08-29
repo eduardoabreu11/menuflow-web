@@ -101,12 +101,24 @@ function formatAvailableWeekdays(days?: number[]) {
     .join(", ");
 }
 
+function normalizeSlug(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
 export default function MenuSettingsPage() {
   const router = useRouter();
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
 
   const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -168,6 +180,7 @@ export default function MenuSettingsPage() {
   function fillRestaurantForm(selectedRestaurant: Restaurant) {
     setRestaurant(selectedRestaurant);
     setName(selectedRestaurant.name);
+    setSlug(selectedRestaurant.slug);
     setDescription(selectedRestaurant.description ?? "");
     setLogoUrl(selectedRestaurant.logo_url ?? "");
     setWhatsapp(selectedRestaurant.whatsapp ?? "");
@@ -203,7 +216,7 @@ export default function MenuSettingsPage() {
 
     return {
       name: name.trim(),
-      slug: restaurant.slug,
+      slug: slug.trim(),
       description: description.trim() || null,
       logo_url: logoUrl.trim() || null,
       whatsapp: whatsapp.trim() || null,
@@ -360,6 +373,11 @@ export default function MenuSettingsPage() {
 
     if (!name.trim()) {
       alert("Informe o nome do restaurante");
+      return;
+    }
+
+    if (slug.trim().length < 3) {
+      alert("O nome do link deve ter pelo menos 3 caracteres.");
       return;
     }
 
@@ -767,6 +785,39 @@ export default function MenuSettingsPage() {
                   onChange={(event) => setName(event.target.value)}
                   className="mt-2 border-border bg-background"
                 />
+              </div>
+
+              <div>
+                <Label htmlFor="restaurant-slug">Nome do link *</Label>
+
+                <div className="mt-2 flex min-w-0 overflow-hidden rounded-xl border border-border bg-background focus-within:ring-2 focus-within:ring-primary/20">
+                  <div className="hidden shrink-0 items-center border-r border-border bg-muted/40 px-3 text-sm text-muted-foreground sm:flex">
+                    /cardapio/
+                  </div>
+
+                  <Input
+                    id="restaurant-slug"
+                    value={slug}
+                    maxLength={80}
+                    disabled={restaurantIsBlocked}
+                    onChange={(event) =>
+                      setSlug(normalizeSlug(event.target.value))
+                    }
+                    placeholder="meu-restaurante"
+                    className="min-w-0 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
+                  />
+                </div>
+
+                <p className="mt-2 break-all text-xs text-muted-foreground">
+                  Seu cardápio: /cardapio/{slug || "meu-restaurante"}
+                </p>
+
+                {slug !== restaurant.slug && (
+                  <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-700">
+                    Ao salvar um novo link, o endereço e os QR Codes antigos
+                    deixarão de apontar para este cardápio.
+                  </p>
+                )}
               </div>
 
               <div>
