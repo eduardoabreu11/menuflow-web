@@ -4,6 +4,7 @@ export type Plan = {
   id: string;
   name: string;
   description: string | null;
+  benefits: string[];
   monthly_price: string | number;
   annual_price: string | number;
   max_restaurants: number | null;
@@ -18,6 +19,7 @@ export type Plan = {
 export type CreatePlanData = {
   name: string;
   description?: string;
+  benefits?: string[];
   monthly_price: number;
   annual_price: number;
   max_restaurants?: number | null;
@@ -29,6 +31,7 @@ export type CreatePlanData = {
 export type UpdatePlanData = {
   name?: string;
   description?: string;
+  benefits?: string[];
   monthly_price?: number;
   annual_price?: number;
   max_restaurants?: number | null;

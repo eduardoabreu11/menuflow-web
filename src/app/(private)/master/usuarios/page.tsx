@@ -45,14 +45,28 @@ import {
   type UserRole,
 } from "@/services/userService";
 
+function isValidCpf(input: string): boolean {
+  const digits = input.replace(/\D/g, "");
+  if (!/^\d{11}$/.test(digits) || /^(\d)\1{10}$/.test(digits)) return false;
+  const digit = (size: number) => {
+    let sum = 0;
+    for (let i = 0; i < size; i++) sum += Number(digits[i]) * (size + 1 - i);
+    const rest = (sum * 10) % 11;
+    return rest === 10 ? 0 : rest;
+  };
+  return digit(9) === Number(digits[9]) && digit(10) === Number(digits[10]);
+}
+
+function formatCpf(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  return digits.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/(\d{3})\.(\d{3})\.(\d{3})(\d)/, "$1.$2.$3-$4");
+}
+
 import { getPlans, type Plan } from "@/services/planService";
 
 import {
-  cancelSubscription,
-  createSubscription,
   getPayments,
   getSubscriptions,
-  updateSubscription,
   type Payment,
   type Subscription,
 } from "@/services/financeService";
@@ -370,11 +384,12 @@ export default function MasterUsersPage() {
 
   const [createName, setCreateName] = useState("");
   const [createEmail, setCreateEmail] = useState("");
+  const [createCpf, setCreateCpf] = useState("");
   const [createPassword, setCreatePassword] = useState("");
   const [createRole, setCreateRole] =
     useState<EditableUserRole>("RESTAURANT_OWNER");
 
-  const [createWithSubscription, setCreateWithSubscription] = useState(true);
+  const [createWithSubscription, setCreateWithSubscription] = useState(false);
   const [createSubscriptionPlanId, setCreateSubscriptionPlanId] = useState("");
   const [createSubscriptionStatus, setCreateSubscriptionStatus] =
     useState<ManageSubscriptionStatus>("ACTIVE");
@@ -429,18 +444,22 @@ export default function MasterUsersPage() {
     try {
       setLoading(true);
 
-      const [usersData, subscriptionsData, paymentsData, plansData] =
-        await Promise.all([
-          getUsers(),
+      const usersData = await getUsers();
+      setUsers(usersData);
+
+      // Falhas nas consultas financeiras não podem ocultar os usuários.
+      const [subscriptionsResult, paymentsResult, plansResult] =
+        await Promise.allSettled([
           getSubscriptions(),
           getPayments(),
           getPlans(),
         ]);
-
-      setUsers(usersData);
-      setSubscriptions(subscriptionsData);
-      setPayments(paymentsData);
-      setPlans(plansData);
+      setSubscriptions(subscriptionsResult.status === "fulfilled" ? subscriptionsResult.value : []);
+      setPayments(paymentsResult.status === "fulfilled" ? paymentsResult.value : []);
+      setPlans(plansResult.status === "fulfilled" ? plansResult.value : []);
+      for (const result of [subscriptionsResult, paymentsResult, plansResult]) {
+        if (result.status === "rejected") console.warn("[MASTER] Consulta auxiliar indisponível:", result.reason);
+      }
     } catch (error) {
       console.error(error);
 
@@ -569,7 +588,7 @@ export default function MasterUsersPage() {
   function resetCreateSubscriptionFields() {
     const firstPlan = getFirstAvailablePlan();
 
-    setCreateWithSubscription(true);
+    setCreateWithSubscription(false);
     setCreateSubscriptionPlanId(firstPlan?.id ?? "");
     setCreateSubscriptionStatus("ACTIVE");
     setCreateSubscriptionMonthlyPrice(getPlanMonthlyPrice(firstPlan));
@@ -579,6 +598,7 @@ export default function MasterUsersPage() {
   function resetCreateForm() {
     setCreateName("");
     setCreateEmail("");
+    setCreateCpf("");
     setCreatePassword("");
     setCreateRole("RESTAURANT_OWNER");
     resetCreateSubscriptionFields();
@@ -597,7 +617,7 @@ export default function MasterUsersPage() {
       return;
     }
 
-    setCreateWithSubscription(true);
+    setCreateWithSubscription(false);
 
     if (!createSubscriptionPlanId) {
       const firstPlan = getFirstAvailablePlan();
@@ -708,56 +728,36 @@ export default function MasterUsersPage() {
       return;
     }
 
+    if (!isValidCpf(createCpf)) {
+      alert("Informe um CPF válido");
+      return;
+    }
+
     if (!createPassword.trim()) {
       alert("Informe uma senha inicial");
-      return;
-    }
-
-    const shouldCreateSubscription =
-      createRole === "RESTAURANT_OWNER" && createWithSubscription;
-
-    const selectedPlan = getPlanById(createSubscriptionPlanId);
-    const monthlyPrice = normalizeMoney(createSubscriptionMonthlyPrice);
-
-    if (shouldCreateSubscription && !selectedPlan) {
-      alert("Selecione o plano do dono");
-      return;
-    }
-
-    if (shouldCreateSubscription && (!monthlyPrice || monthlyPrice <= 0)) {
-      alert("Informe um valor mensal válido para a assinatura");
-      return;
-    }
-
-    if (shouldCreateSubscription && !createSubscriptionNextBillingDate) {
-      alert("Informe o próximo vencimento da assinatura");
       return;
     }
 
     try {
       setCreateLoading(true);
 
-      const createdUser = await createUser({
+      await createUser({
         name: createName.trim(),
         email: createEmail.trim(),
+        cpf: createCpf.replace(/\D/g, ""),
         password: createPassword,
         role: createRole,
       });
 
-      if (shouldCreateSubscription && selectedPlan) {
-        await createSubscription({
-          owner_user_id: createdUser.id,
-          status: createSubscriptionStatus,
-          plan_name: selectedPlan.name,
-          monthly_price: monthlyPrice,
-          next_billing_date: createSubscriptionNextBillingDate,
-        });
-      }
-
       await loadUsers();
 
+      setSearch("");
+      setRoleFilter("ALL");
+      setStatusFilter("ALL");
+      setSubscriptionFilter("ALL");
       resetCreateForm();
       setCreateDialogOpen(false);
+      alert("Usuário criado com sucesso. Nenhuma assinatura foi criada; o acesso pago permanece pendente até a contratação pelo fluxo autorizado.");
     } catch (error) {
       console.error(error);
 
@@ -785,38 +785,9 @@ export default function MasterUsersPage() {
       return;
     }
 
-    const shouldSaveSubscription =
-      editRole === "RESTAURANT_OWNER" && editWithSubscription;
-
-    const shouldCancelSubscription =
-      Boolean(editSubscription) &&
-      editSubscription?.status !== "CANCELED" &&
-      (editRole === "MASTER" || !editWithSubscription);
-
-    const selectedPlan = getPlanById(editSubscriptionPlanId);
-    const monthlyPrice = normalizeMoney(editSubscriptionMonthlyPrice);
-
-    if (shouldSaveSubscription && !selectedPlan) {
-      alert("Selecione o plano do dono");
+    if (editSubscription && editRole !== editingUser.role) {
+      alert("Este usuário possui assinatura. A mudança de função requer um fluxo financeiro autorizado; nenhuma alteração foi feita.");
       return;
-    }
-
-    if (shouldSaveSubscription && (!monthlyPrice || monthlyPrice <= 0)) {
-      alert("Informe um valor mensal válido para a assinatura");
-      return;
-    }
-
-    if (shouldSaveSubscription && !editSubscriptionNextBillingDate) {
-      alert("Informe o próximo vencimento da assinatura");
-      return;
-    }
-
-    if (shouldCancelSubscription) {
-      const confirmed = confirm(
-        "Você desmarcou/removeu a assinatura deste dono. Ao salvar, a assinatura atual será cancelada. Deseja continuar?",
-      );
-
-      if (!confirmed) return;
     }
 
     try {
@@ -827,29 +798,6 @@ export default function MasterUsersPage() {
         email: editEmail.trim(),
         role: editRole,
       });
-
-      if (shouldCancelSubscription && editSubscription) {
-        await cancelSubscription(editSubscription.id);
-      }
-
-      if (shouldSaveSubscription && selectedPlan) {
-        if (editSubscription && editSubscription.status !== "CANCELED") {
-          await updateSubscription(editSubscription.id, {
-            status: editSubscriptionStatus,
-            plan_name: selectedPlan.name,
-            monthly_price: monthlyPrice,
-            next_billing_date: editSubscriptionNextBillingDate,
-          });
-        } else {
-          await createSubscription({
-            owner_user_id: editingUser.id,
-            status: editSubscriptionStatus,
-            plan_name: selectedPlan.name,
-            monthly_price: monthlyPrice,
-            next_billing_date: editSubscriptionNextBillingDate,
-          });
-        }
-      }
 
       await loadUsers();
 
@@ -1255,46 +1203,40 @@ export default function MasterUsersPage() {
       </div>
 
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Novo usuário</DialogTitle>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[720px] gap-0 overflow-hidden rounded-2xl border border-slate-200 !bg-white !p-0 text-slate-900 opacity-100 shadow-2xl sm:max-w-[720px]">
+          <DialogHeader className="border-b border-slate-100 bg-white px-6 pb-4 pt-6 sm:px-8">
+            <DialogTitle className="flex items-center gap-3 text-xl font-semibold text-slate-900">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><UserRound size={20} /></span>
+              Novo usuário
+            </DialogTitle>
+            <p className="pl-[52px] text-sm text-slate-500">Cadastre os dados de acesso do novo usuário.</p>
           </DialogHeader>
 
-          <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
-            <div>
-              <Label>Nome</Label>
-
-              <Input
-                value={createName}
-                onChange={(event) => setCreateName(event.target.value)}
-                placeholder="Nome do usuário"
-                className="mt-2"
-              />
+          <div className="max-h-[min(66vh,620px)] space-y-5 overflow-y-auto bg-white px-6 py-5 sm:px-8">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-slate-900">Dados do usuário</p>
+              <p className="text-xs text-slate-500">Preencha as informações para criar o acesso.</p>
             </div>
-
-            <div>
-              <Label>E-mail</Label>
-
-              <Input
-                value={createEmail}
-                onChange={(event) => setCreateEmail(event.target.value)}
-                placeholder="email@exemplo.com"
-                className="mt-2"
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Label>Nome completo</Label>
+                <Input value={createName} onChange={(event) => setCreateName(event.target.value)} placeholder="Nome do usuário" className="mt-2 !bg-white" />
+              </div>
+              <div>
+                <Label>E-mail</Label>
+                <Input type="email" value={createEmail} onChange={(event) => setCreateEmail(event.target.value)} placeholder="email@exemplo.com" className="mt-2 !bg-white" />
+              </div>
+              <div>
+                <Label>CPF</Label>
+                <Input inputMode="numeric" autoComplete="off" value={createCpf} onChange={(event) => setCreateCpf(formatCpf(event.target.value))} placeholder="000.000.000-00" maxLength={14} className="mt-2 !bg-white" />
+              </div>
+              <div className="sm:col-span-2">
+                <Label>Senha inicial</Label>
+                <Input type="password" value={createPassword} onChange={(event) => setCreatePassword(event.target.value)} placeholder="Defina a senha inicial" className="mt-2 !bg-white" />
+              </div>
             </div>
-
-            <div>
-              <Label>Senha inicial</Label>
-
-              <Input
-                type="password"
-                value={createPassword}
-                onChange={(event) => setCreatePassword(event.target.value)}
-                placeholder="Senha inicial"
-                className="mt-2"
-              />
-            </div>
-
+            <div className="border-t border-slate-100 pt-4">
+              <p className="mb-3 text-sm font-semibold text-slate-900">Permissões e assinatura</p>
             <div>
               <Label>Função</Label>
 
@@ -1311,120 +1253,20 @@ export default function MasterUsersPage() {
             </div>
 
             {createRole === "RESTAURANT_OWNER" && (
-              <div className="rounded-xl border border-border bg-background p-4">
-                <div className="flex items-start gap-3">
-                  <input
-                    id="create-with-subscription"
-                    type="checkbox"
-                    checked={createWithSubscription}
-                    onChange={(event) =>
-                      setCreateWithSubscription(event.target.checked)
-                    }
-                    className="mt-1"
-                  />
-
-                  <div>
-                    <Label htmlFor="create-with-subscription">
-                      Definir plano/assinatura agora
-                    </Label>
-
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Se desmarcar, o dono será criado sem plano e poderá
-                      receber uma assinatura depois.
-                    </p>
-                  </div>
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+                <div role="note" className="space-y-1">
+                  <p className="text-sm font-semibold text-emerald-950">Assinatura não disponível nesta etapa</p>
+                  <p className="text-xs leading-relaxed text-emerald-900/80">
+                    O usuário será criado sem plano. A contratação deverá ocorrer pelo fluxo autorizado do Asaas.
+                  </p>
                 </div>
 
-                {createWithSubscription && (
-                  <div className="mt-4 grid gap-4 md:grid-cols-2">
-                    <div className="md:col-span-2">
-                      <Label>Plano</Label>
-
-                      <select
-                        value={createSubscriptionPlanId}
-                        onChange={(event) =>
-                          handleCreateSubscriptionPlanChange(event.target.value)
-                        }
-                        className="mt-2 h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-                      >
-                        <option value="">Selecione um plano</option>
-
-                        {activePlans.map((plan) => (
-                          <option key={plan.id} value={plan.id}>
-                            {plan.name} — {formatCurrency(plan.monthly_price)}
-                            /mês
-                          </option>
-                        ))}
-                      </select>
-
-                      {activePlans.length === 0 && (
-                        <p className="mt-2 text-xs text-red-600">
-                          Cadastre ou ative um plano antes de criar assinatura.
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <Label>Status inicial</Label>
-
-                      <select
-                        value={createSubscriptionStatus}
-                        onChange={(event) =>
-                          setCreateSubscriptionStatus(
-                            event.target.value as ManageSubscriptionStatus,
-                          )
-                        }
-                        className="mt-2 h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-                      >
-                        <option value="ACTIVE">Ativa</option>
-                        <option value="PENDING">Pendente</option>
-                        <option value="OVERDUE">Em atraso</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <Label>Próximo vencimento</Label>
-
-                      <Input
-                        type="date"
-                        value={createSubscriptionNextBillingDate}
-                        onChange={(event) =>
-                          setCreateSubscriptionNextBillingDate(
-                            event.target.value,
-                          )
-                        }
-                        className="mt-2"
-                      />
-                    </div>
-
-                    <div className="md:col-span-2">
-                      <Label>Valor mensal</Label>
-
-                      <Input
-                        type="text"
-                        inputMode="numeric"
-                        value={createSubscriptionMonthlyPrice}
-                        onChange={(event) =>
-                          setCreateSubscriptionMonthlyPrice(
-                            formatMoneyInput(event.target.value),
-                          )
-                        }
-                        placeholder="59,90"
-                        className="mt-2"
-                      />
-
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        O valor vem do plano selecionado, mas pode ser ajustado
-                        manualmente.
-                      </p>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
+            </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="!m-0 !w-full min-w-0 box-border border-t border-slate-100 bg-slate-50 px-6 py-4 sm:px-8">
             <Button
               variant="outline"
               disabled={createLoading}
@@ -1444,71 +1286,56 @@ export default function MasterUsersPage() {
       </Dialog>
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar usuário</DialogTitle>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[720px] gap-0 overflow-hidden rounded-2xl border border-slate-200 !bg-white !p-0 text-slate-900 opacity-100 shadow-2xl sm:max-w-[720px]">
+          <DialogHeader className="border-b border-slate-100 bg-white px-6 pb-4 pt-6 sm:px-8">
+            <DialogTitle className="flex items-center gap-3 text-xl font-semibold text-slate-900">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Pencil size={19} /></span>
+              Editar usuário
+            </DialogTitle>
+            <p className="pl-[52px] text-sm text-slate-500">Atualize os dados de cadastro. Assinaturas são somente para consulta.</p>
           </DialogHeader>
 
-          <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
-            <div>
-              <Label>Nome</Label>
-
-              <Input
-                value={editName}
-                onChange={(event) => setEditName(event.target.value)}
-                placeholder="Nome do usuário"
-                className="mt-2"
-              />
+          <div className="max-h-[min(66vh,620px)] space-y-5 overflow-y-auto bg-white px-6 py-5 sm:px-8">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-slate-900">Dados do usuário</p>
+              <p className="text-xs text-slate-500">As alterações cadastrais não modificam cobranças.</p>
             </div>
-
-            <div>
-              <Label>E-mail</Label>
-
-              <Input
-                value={editEmail}
-                onChange={(event) => setEditEmail(event.target.value)}
-                placeholder="email@exemplo.com"
-                className="mt-2"
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Label>Nome completo</Label>
+                <Input value={editName} onChange={(event) => setEditName(event.target.value)} placeholder="Nome do usuário" className="mt-2 !bg-white" />
+              </div>
+              <div>
+                <Label>E-mail</Label>
+                <Input type="email" value={editEmail} onChange={(event) => setEditEmail(event.target.value)} placeholder="email@exemplo.com" className="mt-2 !bg-white" />
+              </div>
+              <div>
+                <Label>CPF (somente leitura)</Label>
+                <Input
+                  readOnly
+                  aria-label="CPF cadastrado, somente leitura"
+                  value={editingUser && "cpf" in editingUser && typeof editingUser.cpf === "string" && editingUser.cpf.trim() ? formatCpf(editingUser.cpf) : "Não informado pela API"}
+                  className="mt-2 cursor-default !bg-slate-100 text-slate-600"
+                />
+              </div>
             </div>
-
-            <div>
-              <Label>Função</Label>
-
-              <select
-                value={editRole}
-                onChange={(event) =>
-                  handleEditRoleChange(event.target.value as EditableUserRole)
-                }
-                className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary"
-              >
-                <option value="RESTAURANT_OWNER">Dono do restaurante</option>
-                <option value="MASTER">Master</option>
-              </select>
+            <div className="border-t border-slate-100 pt-4">
+              <p className="mb-3 text-sm font-semibold text-slate-900">Permissões e assinatura</p>
+              <div>
+                <Label>Função</Label>
+                <select value={editRole} onChange={(event) => handleEditRoleChange(event.target.value as EditableUserRole)} disabled={Boolean(editSubscription)} className="mt-2 h-10 w-full rounded-lg border border-slate-200 !bg-white px-3 text-sm text-slate-900 outline-none focus:border-primary disabled:bg-slate-100">
+                  <option value="RESTAURANT_OWNER">Dono do restaurante</option>
+                  <option value="MASTER">Master</option>
+                </select>
+              </div>
             </div>
-
             {editRole === "RESTAURANT_OWNER" && (
-              <div className="rounded-xl border border-border bg-background p-4">
-                <div className="flex items-start gap-3">
-                  <input
-                    id="edit-with-subscription"
-                    type="checkbox"
-                    checked={editWithSubscription}
-                    onChange={(event) =>
-                      setEditWithSubscription(event.target.checked)
-                    }
-                    className="mt-1"
-                  />
-
-                  <div>
-                    <Label htmlFor="edit-with-subscription">
-                      Este dono possui plano/assinatura
-                    </Label>
-
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Desmarcar e salvar cancela a assinatura atual, se existir.
-                    </p>
-                  </div>
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+                <div role="note" className="space-y-1">
+                  <p className="text-sm font-semibold text-emerald-950">Informações de assinatura</p>
+                  <p className="text-xs leading-relaxed text-emerald-900/80">
+                    A assinatura é somente para consulta nesta tela. Salvar altera apenas os dados do usuário.
+                  </p>
                 </div>
 
                 {editSubscription && (
@@ -1530,101 +1357,17 @@ export default function MasterUsersPage() {
                   </div>
                 )}
 
-                {editWithSubscription && (
-                  <div className="mt-4 grid gap-4 md:grid-cols-2">
-                    <div className="md:col-span-2">
-                      <Label>Plano</Label>
-
-                      <select
-                        value={editSubscriptionPlanId}
-                        onChange={(event) =>
-                          handleEditSubscriptionPlanChange(event.target.value)
-                        }
-                        className="mt-2 h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-                      >
-                        <option value="">Selecione um plano</option>
-
-                        {activePlans.map((plan) => (
-                          <option key={plan.id} value={plan.id}>
-                            {plan.name} — {formatCurrency(plan.monthly_price)}
-                            /mês
-                          </option>
-                        ))}
-                      </select>
-
-                      {activePlans.length === 0 && (
-                        <p className="mt-2 text-xs text-red-600">
-                          Cadastre ou ative um plano antes de criar assinatura.
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <Label>Status</Label>
-
-                      <select
-                        value={editSubscriptionStatus}
-                        onChange={(event) =>
-                          setEditSubscriptionStatus(
-                            event.target.value as ManageSubscriptionStatus,
-                          )
-                        }
-                        className="mt-2 h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-                      >
-                        <option value="ACTIVE">Ativa</option>
-                        <option value="PENDING">Pendente</option>
-                        <option value="OVERDUE">Em atraso</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <Label>Próximo vencimento</Label>
-
-                      <Input
-                        type="date"
-                        value={editSubscriptionNextBillingDate}
-                        onChange={(event) =>
-                          setEditSubscriptionNextBillingDate(event.target.value)
-                        }
-                        className="mt-2"
-                      />
-                    </div>
-
-                    <div className="md:col-span-2">
-                      <Label>Valor mensal</Label>
-
-                      <Input
-                        type="text"
-                        inputMode="numeric"
-                        value={editSubscriptionMonthlyPrice}
-                        onChange={(event) =>
-                          setEditSubscriptionMonthlyPrice(
-                            formatMoneyInput(event.target.value),
-                          )
-                        }
-                        placeholder="59,90"
-                        className="mt-2"
-                      />
-
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Ao trocar o plano, o valor é preenchido automaticamente,
-                        mas você pode ajustar manualmente.
-                      </p>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
             {editRole === "MASTER" && editSubscription && (
               <div className="rounded-xl border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">
-                Este usuário possui assinatura. Se salvar como Master, a
-                assinatura atual será cancelada.
+                Este usuário possui assinatura. A mudança de função está bloqueada nesta tela para evitar inconsistências financeiras.
               </div>
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="!m-0 !w-full min-w-0 box-border border-t border-slate-100 bg-slate-50 px-6 py-4 sm:px-8">
             <Button
               variant="outline"
               disabled={editLoading}

@@ -17,6 +17,7 @@ import {
   Menu,
   Settings,
   ShoppingBag,
+   Store,
   X,
 } from "lucide-react";
 
@@ -33,6 +34,11 @@ const menuItems = [
     href: "/admin",
     icon: LayoutDashboard,
   },
+  {
+  label: "Meus Restaurantes",
+  href: "/admin/restaurantes",
+  icon: Store,
+},
   {
     label: "Cardápio",
     href: "/admin/cardapio",
@@ -63,6 +69,7 @@ const menuItems = [
     href: "/admin/configuracoes",
     icon: Settings,
   },
+
 ];
 
 type SidebarContentProps = {
@@ -83,11 +90,11 @@ function SidebarContent({
   onLogout,
 }: SidebarContentProps) {
   const publicMenuHref = restaurant
-    ? `/cardapio/${restaurant.slug}`
+    ? `/cardapio/${restaurant.id}/${restaurant.slug}`
     : null;
 
   const publicMenuLabel = restaurant
-    ? `serviu.com.br/cardapio/${restaurant.slug}`
+    ? `serviu.com.br/cardapio/${restaurant.id}/${restaurant.slug}`
     : "Nenhum restaurante selecionado";
 
   function isItemActive(href: string) {

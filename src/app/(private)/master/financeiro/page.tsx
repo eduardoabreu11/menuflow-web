@@ -294,16 +294,26 @@ function getPaymentsByPeriod(
 }
 
 async function fetchFinanceData() {
-  const [paymentsData, subscriptionsData, remindersData] = await Promise.all([
+  // O backend do MVP oferece apenas consultas de pagamentos e assinaturas.
+  // Não solicitar /payment-reminders, pois essa rota não existe.
+  const [paymentsResult, subscriptionsResult] = await Promise.allSettled([
     getPayments(),
     getSubscriptions(),
-    getPaymentReminders(),
   ]);
 
+  if (paymentsResult.status === "rejected" && subscriptionsResult.status === "rejected") {
+    throw new Error("Não foi possível consultar pagamentos nem assinaturas. Verifique a API e tente novamente.");
+  }
+
+  const warnings: string[] = [];
+  if (paymentsResult.status === "rejected") warnings.push("Falha ao consultar pagamentos.");
+  if (subscriptionsResult.status === "rejected") warnings.push("Falha ao consultar assinaturas.");
+
   return {
-    paymentsData,
-    subscriptionsData,
-    remindersData,
+    paymentsData: paymentsResult.status === "fulfilled" ? paymentsResult.value : [],
+    subscriptionsData: subscriptionsResult.status === "fulfilled" ? subscriptionsResult.value : [],
+    remindersData: [] as PaymentReminder[],
+    warning: warnings.join(" "),
   };
 }
 
@@ -322,6 +332,7 @@ export default function MasterFinanceiroPage() {
   );
   const [generateMonthlyLoading, setGenerateMonthlyLoading] = useState(false);
   const [error, setError] = useState("");
+  const [viewPayment, setViewPayment] = useState<Payment | null>(null);
 
   const [activeTab, setActiveTab] = useState<FinanceTab>("PAYMENTS");
 
@@ -396,8 +407,9 @@ export default function MasterFinanceiroPage() {
       setLoading(true);
       setError("");
 
-      const { paymentsData, subscriptionsData, remindersData } =
+      const { paymentsData, subscriptionsData, remindersData, warning } =
         await fetchFinanceData();
+      setError(warning);
 
       setPayments(paymentsData);
       setSubscriptions(subscriptionsData);
@@ -419,10 +431,11 @@ export default function MasterFinanceiroPage() {
 
     async function loadInitialFinanceData() {
       try {
-        const { paymentsData, subscriptionsData, remindersData } =
+        const { paymentsData, subscriptionsData, remindersData, warning } =
           await fetchFinanceData();
 
         if (!isMounted) return;
+        setError(warning);
 
         setPayments(paymentsData);
         setSubscriptions(subscriptionsData);
@@ -921,28 +934,7 @@ export default function MasterFinanceiroPage() {
   }
 
   function handleViewPayment(payment: Payment) {
-    const status = getEffectiveStatus(payment);
-    const gatewayProvider = getPaymentGatewayProvider(payment);
-    const invoiceUrl = getPaymentInvoiceUrl(payment);
-
-    alert(
-      [
-        `Cliente/Dono: ${payment.owner_name ?? "Não informado"}`,
-        `E-mail: ${payment.owner_email ?? "-"}`,
-        `Restaurantes: ${payment.total_restaurants ?? 0}`,
-        `Plano: ${payment.plan_name ?? "Serviu Completo"}`,
-        `Valor: ${formatCurrency(payment.amount)}`,
-        `Vencimento: ${formatDate(payment.due_date)}`,
-        `Status: ${statusLabels[status]}`,
-        `Gateway: ${gatewayLabels[gatewayProvider]}`,
-        `Status Gateway: ${payment.gateway_status ?? "-"}`,
-        `ID Gateway: ${payment.gateway_payment_id ?? "-"}`,
-        `Link da fatura: ${invoiceUrl || "-"}`,
-        payment.paid_at
-          ? `Pago em: ${formatDate(payment.paid_at)}`
-          : "Pago em: -",
-      ].join("\n"),
-    );
+    setViewPayment(payment);
   }
 
   function handleViewReminder(reminder: PaymentReminder) {
@@ -976,6 +968,66 @@ export default function MasterFinanceiroPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {viewPayment && (() => {
+        const payment = viewPayment;
+        const status = getEffectiveStatus(payment);
+        const provider = getPaymentGatewayProvider(payment);
+        const invoiceUrl = getPaymentInvoiceUrl(payment);
+        const safeInvoiceUrl = invoiceUrl && /^https:\/\//i.test(invoiceUrl) ? invoiceUrl : null;
+        const fields = [
+          ["Cliente / dono", payment.owner_name || "Não informado"],
+          ["E-mail", payment.owner_email || "Não informado"],
+          ["Restaurantes", String(payment.total_restaurants ?? 0)],
+          ["Plano", payment.plan_name || "Não informado"],
+          ["Vencimento", formatDate(payment.due_date)],
+          ["Pagamento em", payment.paid_at ? formatDate(payment.paid_at) : "Não registrado"],
+          ["Gateway", gatewayLabels[provider]],
+          ["Status no gateway", payment.gateway_status || "Não informado"],
+        ];
+        return (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 px-4 py-6 backdrop-blur-[3px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewPayment(null); }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="finance-payment-detail-title" className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+              <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+                <div>
+                  <h2 id="finance-payment-detail-title" className="text-lg font-semibold text-slate-900">Detalhes da cobrança</h2>
+                  <p className="mt-1 text-sm text-slate-500">Informações registradas no Serviu e recebidas do Asaas.</p>
+                </div>
+                <button type="button" aria-label="Fechar detalhes" onClick={() => setViewPayment(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><X size={18} /></button>
+              </header>
+              <div className="space-y-5 overflow-y-auto px-6 py-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-4">
+                  <div>
+                    <p className="text-xs text-slate-500">Valor da cobrança</p>
+                    <p className="mt-1 text-2xl font-bold text-slate-900">{formatCurrency(payment.amount)}</p>
+                  </div>
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[status]}`}>{statusLabels[status]}</span>
+                </div>
+                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {fields.map(([label, value]) => (
+                    <div key={label} className="min-w-0 rounded-lg border border-slate-100 p-3">
+                      <dt className="text-xs text-slate-500">{label}</dt>
+                      <dd className="mt-1 break-words text-sm font-medium text-slate-900">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {payment.gateway_payment_id && (
+                  <div className="rounded-lg border border-slate-100 p-3">
+                    <p className="text-xs text-slate-500">ID da cobrança no gateway</p>
+                    <p className="mt-1 break-all font-mono text-xs text-slate-700">{payment.gateway_payment_id}</p>
+                  </div>
+                )}
+                <p className="text-xs text-slate-500">Somente consulta. O status da cobrança e o pagamento inicial do checkout são registros distintos.</p>
+              </div>
+              <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4">
+                <button type="button" onClick={() => setViewPayment(null)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">Fechar</button>
+                {safeInvoiceUrl && (
+                  <a href={safeInvoiceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><ExternalLink size={15} /> Ver cobrança no Asaas</a>
+                )}
+              </footer>
+            </section>
+          </div>
+        );
+      })()}
       <MasterSidebar />
 
       <div className="ml-64">
@@ -987,35 +1039,15 @@ export default function MasterFinanceiroPage() {
               <h1 className="text-3xl font-bold">Financeiro</h1>
 
               <p className="text-muted-foreground">
-                Gerencie receitas, cobranças, pagamentos e lembretes da
-                plataforma.
+                Acompanhe as assinaturas e cobranças registradas no Serviu.
+                Operações financeiras são gerenciadas pelo Asaas.
               </p>
             </div>
 
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={openCreateModal}
-                disabled={loading || availableSubscriptions.length === 0}
-                className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Plus className="h-4 w-4" />
-                Nova fatura
-              </button>
-
-              <button
-                type="button"
-                onClick={handleGenerateMonthlyPayments}
-                disabled={loading || generateMonthlyLoading}
-                className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {generateMonthlyLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileText className="h-4 w-4" />
-                )}
-                Gerar mensais
-              </button>
+              <span className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
+                Somente consulta · Cobranças gerenciadas pelo Asaas
+              </span>
 
               <button
                 type="button"
@@ -1046,8 +1078,8 @@ export default function MasterFinanceiroPage() {
                 <p className="text-sm font-medium">Filtros gerais</p>
 
                 <p className="text-xs text-muted-foreground">
-                  Escolha o período e filtre as cobranças ou lembretes no mesmo
-                  bloco.
+                  Escolha o período e filtre as cobranças registradas no banco.
+                  A contratação inicial do checkout é acompanhada na conta do cliente.
                 </p>
               </div>
 
@@ -1260,17 +1292,7 @@ export default function MasterFinanceiroPage() {
                         Cobranças
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("REMINDERS")}
-                        className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                          activeTab === "REMINDERS"
-                            ? "bg-primary text-primary-foreground"
-                            : "border border-border hover:bg-accent"
-                        }`}
-                      >
-                        Lembretes
-                      </button>
+
                     </div>
 
                     {activeTab === "PAYMENTS" ? (
@@ -1445,81 +1467,6 @@ export default function MasterFinanceiroPage() {
                                     </button>
                                   )}
 
-                                  {canGenerateAsaasCharge(payment) && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleCreateAsaasCharge(payment)
-                                      }
-                                      disabled={isAnyPaymentActionLoading}
-                                      className="rounded-lg border border-border p-2 text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                      title="Gerar cobrança Asaas"
-                                    >
-                                      {isCurrentAsaasChargeLoading ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                      ) : (
-                                        <CreditCard size={16} />
-                                      )}
-                                    </button>
-                                  )}
-
-                                  <button
-                                    type="button"
-                                    onClick={() => handleMarkAsPaid(payment)}
-                                    disabled={
-                                      isPaid ||
-                                      isCanceled ||
-                                      isAsaasPayment ||
-                                      isAnyPaymentActionLoading
-                                    }
-                                    className="rounded-lg border border-border p-2 text-green-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                    title={
-                                      isAsaasPayment
-                                        ? "Pagamento Asaas é confirmado automaticamente pelo webhook"
-                                        : "Marcar como paga"
-                                    }
-                                  >
-                                    {isCurrentActionLoading ? (
-                                      <Loader2 className="h-4 w-4 animate-spin" />
-                                    ) : (
-                                      <CheckCircle size={16} />
-                                    )}
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => handleCancelPayment(payment)}
-                                    disabled={
-                                      isPaid ||
-                                      isCanceled ||
-                                      isAnyPaymentActionLoading
-                                    }
-                                    className="rounded-lg border border-border p-2 text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                    title="Cancelar fatura"
-                                  >
-                                    <XCircle size={16} />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeletePayment(payment)}
-                                    disabled={
-                                      isPaid ||
-                                      isAnyPaymentActionLoading
-                                    }
-                                    className="rounded-lg border border-border p-2 text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                    title={
-                                      isPaid
-                                        ? "Fatura paga não pode ser excluída"
-                                        : "Excluir fatura do banco"
-                                    }
-                                  >
-                                    {isCurrentDeletePaymentLoading ? (
-                                      <Loader2 className="h-4 w-4 animate-spin" />
-                                    ) : (
-                                      <Trash2 size={16} />
-                                    )}
-                                  </button>
                                 </div>
                               </td>
                             </tr>
@@ -1761,128 +1708,6 @@ export default function MasterFinanceiroPage() {
           </div>
         </main>
       </div>
-
-      {createModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl">
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-semibold">Nova fatura</h2>
-
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Crie uma cobrança no Asaas para um cliente/dono.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={closeCreateModal}
-                disabled={createLoading}
-                className="rounded-lg border border-border p-2 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-5">
-              <div>
-                <label className="text-sm font-medium">Cliente/Dono</label>
-
-                <select
-                  value={
-                    selectedSubscriptionId ||
-                    availableSubscriptions[0]?.id ||
-                    ""
-                  }
-                  onChange={(event) =>
-                    handleSelectedSubscriptionChange(event.target.value)
-                  }
-                  disabled={createLoading}
-                  className="mt-2 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {availableSubscriptions.length === 0 ? (
-                    <option value="">Nenhuma assinatura disponível</option>
-                  ) : (
-                    availableSubscriptions.map((subscription) => (
-                      <option key={subscription.id} value={subscription.id}>
-                        {subscription.owner_name ?? "Cliente"} -{" "}
-                        {subscription.owner_email ?? "-"} -{" "}
-                        {subscription.total_restaurants ?? 0} restaurante(s) -{" "}
-                        {subscription.plan_name} -{" "}
-                        {formatCurrency(subscription.monthly_price)}/mês
-                      </option>
-                    ))
-                  )}
-                </select>
-
-                {selectedCreateSubscription && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Valor padrão desta assinatura:{" "}
-                    {formatCurrency(selectedCreateSubscription.monthly_price)}
-                    /mês.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="text-sm font-medium">Valor</label>
-
-                <input
-                  value={newPaymentAmount}
-                  onChange={(event) => setNewPaymentAmount(event.target.value)}
-                  disabled={createLoading}
-                  placeholder="59,90"
-                  className="mt-2 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
-                />
-
-                <p className="mt-2 text-xs text-muted-foreground">
-                  O valor vem automaticamente da assinatura selecionada, mas pode
-                  ser ajustado manualmente antes de gerar a cobrança.
-                </p>
-              </div>
-
-              <div>
-                <label className="text-sm font-medium">Vencimento</label>
-
-                <input
-                  type="date"
-                  value={newPaymentDueDate}
-                  onChange={(event) => setNewPaymentDueDate(event.target.value)}
-                  disabled={createLoading}
-                  className="mt-2 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
-                />
-              </div>
-
-              <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-700">
-                A fatura será criada como pendente no Asaas. Quando o cliente
-                pagar, o webhook do Asaas confirmará o pagamento
-                automaticamente.
-              </div>
-            </div>
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={closeCreateModal}
-                disabled={createLoading}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Cancelar
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCreatePayment}
-                disabled={createLoading || availableSubscriptions.length === 0}
-                className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {createLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-                Criar cobrança Asaas
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

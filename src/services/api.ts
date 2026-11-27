@@ -62,7 +62,7 @@ export async function getApiErrorMessage(
   }
 
   if (response.status === 403) {
-    return "Você não tem permissão para realizar esta ação.";
+    return backendMessage || "Você não tem permissão para realizar esta ação.";
   }
 
   if (response.status === 429) {

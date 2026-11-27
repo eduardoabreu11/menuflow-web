@@ -204,7 +204,7 @@ export default function SelectRestaurantPage() {
                     </p>
 
                     <p className="mt-1 truncate text-xs font-medium text-primary">
-                      /cardapio/{restaurant.slug}
+                      /cardapio/{restaurant.id}/{restaurant.slug}
                     </p>
                   </div>
 

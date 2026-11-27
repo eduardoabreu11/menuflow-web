@@ -745,7 +745,7 @@ export default function MenuSettingsPage() {
               <p className="break-words font-semibold text-foreground">{restaurant.name}</p>
 
               <p className="mt-1 break-all text-xs text-muted-foreground">
-                /cardapio/{restaurant.slug}
+                /cardapio/{restaurant.id}/{restaurant.slug}
               </p>
             </div>
           </div>
@@ -809,7 +809,7 @@ export default function MenuSettingsPage() {
                 </div>
 
                 <p className="mt-2 break-all text-xs text-muted-foreground">
-                  Seu cardápio: /cardapio/{slug || "meu-restaurante"}
+                  Seu cardápio: /cardapio/{restaurant.id}/{slug || "meu-restaurante"}
                 </p>
 
                 {slug !== restaurant.slug && (

@@ -1,4 +1,5 @@
 "use client";
+import HistoricoFinanceiro from "./HistoricoFinanceiro";
 
 
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +16,8 @@ import {
 } from "lucide-react";
 
 import AdminSidebar from "../_components/adminSidebar";
+import CheckoutAssinatura from "./CheckoutAssinatura";
+import { apiFetch } from "@/services/api";
 
 import { Button } from "@/components/ui/button";
 
@@ -23,38 +26,56 @@ import {
   type Restaurant,
 } from "@/services/restaurantService";
 
-function getRestaurantStatusInfo(status?: string) {
-  if (status === "ACTIVE") {
-    return {
-      label: "Ativo",
-      description: "Seu restaurante está liberado para uso.",
-      badgeClass: "bg-emerald-100 text-emerald-700",
-      cardClass: "border-emerald-500/20 bg-emerald-500/10",
-    };
-  }
+type OwnerSubscription = {
+  id: string;
+  status: string;
+  plan_name: string | null;
+  monthly_price: string | number | null;
+  next_billing_date: string | null;
+};
 
-  if (status === "BLOCKED") {
-    return {
-      label: "Bloqueado",
-      description:
-        "Seu restaurante está bloqueado. Entre em contato com o suporte.",
-      badgeClass: "bg-red-100 text-red-700",
-      cardClass: "border-red-500/20 bg-red-500/10",
-    };
-  }
-
+function getPlanStatusInfo(subscription: OwnerSubscription | null, error: boolean) {
+  if (error) return {
+    label: "Não foi possível consultar", description: "Tente atualizar a página para consultar sua assinatura.",
+    badgeClass: "bg-orange-100 text-orange-700", cardClass: "border-orange-500/20 bg-orange-500/10",
+  };
+  if (!subscription) return {
+    label: "Aguardando contratação", description: "Escolha um plano e confirme o pagamento para liberar as funcionalidades.",
+    badgeClass: "bg-orange-100 text-orange-700", cardClass: "border-orange-500/20 bg-orange-500/10",
+  };
+  if (subscription.status === "ACTIVE") return {
+    label: "Ativo", description: "Sua assinatura está ativa. O acesso às funcionalidades também respeita eventuais bloqueios financeiros ou administrativos.",
+    badgeClass: "bg-emerald-100 text-emerald-700", cardClass: "border-emerald-500/20 bg-emerald-500/10",
+  };
   return {
-    label: "Pendente",
-    description: "Status do restaurante ainda não identificado.",
-    badgeClass: "bg-orange-100 text-orange-700",
-    cardClass: "border-orange-500/20 bg-orange-500/10",
+    label: subscription.status === "PAUSED" ? "Suspenso" : subscription.status === "OVERDUE" ? "Em atraso" : subscription.status,
+    description: "Consulte a situação financeira e regularize sua assinatura, se necessário.",
+    badgeClass: "bg-red-100 text-red-700", cardClass: "border-red-500/20 bg-red-500/10",
   };
 }
-
 export default function AssinaturaPage() {
   const router = useRouter();
+  const [financeSummary, setFinanceSummary] = useState<{ total: number; paid: number; pending: number } | null>(null);
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+  const [subscription, setSubscription] = useState<OwnerSubscription | null>(null);
+  const [subscriptionError, setSubscriptionError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSubscription() {
+      try {
+        const response = await apiFetch("/billing/my-subscription", { method: "GET", cache: "no-store" });
+        if (!response.ok) throw new Error("Consulta da assinatura falhou");
+        const data = await response.json() as { subscription: OwnerSubscription | null };
+        if (!cancelled) { setSubscription(data.subscription ?? null); setSubscriptionError(false); }
+      } catch {
+        if (!cancelled) setSubscriptionError(true);
+      }
+    }
+    void loadSubscription();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
   const selectedRestaurant = getSelectedRestaurant();
@@ -70,18 +91,18 @@ export default function AssinaturaPage() {
 }, [router]);
 
   const statusInfo = useMemo(() => {
-    return getRestaurantStatusInfo(restaurant?.status);
-  }, [restaurant]);
+    return getPlanStatusInfo(subscription, subscriptionError);
+  }, [subscription, subscriptionError]);
 
   const cardapioLink = useMemo(() => {
     if (!restaurant) return "";
 
     if (typeof window === "undefined") {
-      return `/cardapio/${restaurant.slug}`;
+      return `/cardapio/${restaurant.id}/${restaurant.slug}`;
     }
 
-    return `${window.location.origin}/cardapio/${restaurant.slug}`;
-  }, [restaurant]);
+    return `${window.location.origin}/cardapio/${restaurant.id}/${restaurant.slug}`;
+  }, [subscription, subscriptionError]);
 
   function handleOpenCardapio() {
     if (!cardapioLink) return;
@@ -148,6 +169,8 @@ export default function AssinaturaPage() {
           </div>
         )}
 
+        <CheckoutAssinatura restaurantId={restaurant.id} />
+
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
           <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -157,11 +180,11 @@ export default function AssinaturaPage() {
             <p className="text-sm text-muted-foreground">Plano atual</p>
 
             <h3 className="mt-2 text-xl font-bold text-foreground">
-              Plano Serviu
+              {subscription?.plan_name ?? "Nenhum plano contratado"}
             </h3>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              Acesso ao cardápio digital completo.
+              {subscription ? `Mensalidade: ${subscription.monthly_price == null ? "não informada" : Number(subscription.monthly_price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : "Contrate um plano para liberar as funcionalidades."}
             </p>
           </div>
 
@@ -170,7 +193,7 @@ export default function AssinaturaPage() {
               <ShieldCheck size={20} />
             </div>
 
-            <p className="text-sm text-muted-foreground">Status do acesso</p>
+            <p className="text-sm text-muted-foreground">Situação do plano</p>
 
             <h3 className="mt-2">
               <span
@@ -209,11 +232,11 @@ export default function AssinaturaPage() {
             <p className="text-sm text-muted-foreground">Histórico</p>
 
             <h3 className="mt-2 text-lg font-semibold text-foreground">
-              Em breve
+              {financeSummary ? `${financeSummary.total} cobrança(s)` : "Aguardando dados"}
             </h3>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              O histórico financeiro do restaurante será liberado depois.
+              {financeSummary ? `${financeSummary.paid} paga(s) · ${financeSummary.pending} pendente(s) ou vencida(s)` : "Consulte os pagamentos no histórico abaixo."}
             </p>
           </div>
         </div>
@@ -254,33 +277,7 @@ export default function AssinaturaPage() {
           </div>
         </div>
 
-        <div className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-8 sm:p-6">
-          <div className="mb-6">
-            <h2 className="text-lg font-semibold text-foreground">
-              Histórico de pagamentos
-            </h2>
-
-            <p className="text-sm text-muted-foreground">
-              O histórico detalhado ainda não está disponível no painel do
-              restaurante.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-dashed border-border bg-background p-5 text-center sm:p-8">
-            <Receipt className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
-
-            <h3 className="font-semibold text-foreground">
-              Nenhum histórico disponível aqui
-            </h3>
-
-            <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-              Por enquanto, as cobranças, confirmações de pagamento e ajustes de
-              assinatura são controlados pelo painel master do Serviu. Quando o
-              acesso financeiro do restaurante for liberado, os pagamentos
-              aparecerão nesta área.
-            </p>
-          </div>
-        </div>
+                <HistoricoFinanceiro onSummaryChange={setFinanceSummary} />
 
         <div className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-8 sm:p-6">
           <h2 className="mb-2 text-lg font-semibold text-foreground">

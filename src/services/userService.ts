@@ -15,6 +15,7 @@ export type User = {
 type CreateUserData = {
   name: string;
   email: string;
+  cpf: string;
   password: string;
   role: UserRole;
 };

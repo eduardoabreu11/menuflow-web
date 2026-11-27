@@ -141,10 +141,10 @@ export default function RestaurantDetailsPage() {
     if (!restaurant) return "";
 
     if (typeof window === "undefined") {
-      return `/cardapio/${restaurant.slug}`;
+      return `/cardapio/${restaurant.id}/${restaurant.slug}`;
     }
 
-    return `${window.location.origin}/cardapio/${restaurant.slug}`;
+    return `${window.location.origin}/cardapio/${restaurant.id}/${restaurant.slug}`;
   }, [restaurant]);
 
   const activeProductsCount = useMemo(() => {

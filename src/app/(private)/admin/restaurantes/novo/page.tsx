@@ -203,7 +203,7 @@ export default function NewRestaurantPage() {
             </p>
 
             <p className="mt-1 text-sm font-semibold text-primary">
-              /cardapio/{slug || "seu-restaurante"}
+              Link exclusivo por ID disponível após criar o restaurante (slug: {slug || "seu-restaurante"})
             </p>
           </div>
 

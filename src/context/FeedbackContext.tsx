@@ -249,11 +249,13 @@ export function FeedbackProvider({
       const type =
         detectAlertType(description);
 
+      const billingBlocked = /assinatura|contrat(e|ar) um plano|limite do plano|conclua o pagamento/i.test(description);
       show({
-        type,
-        title:
-          getAutomaticTitle(type),
+        type: billingBlocked ? "warning" : type,
+        title: billingBlocked ? "Acesso limitado pelo plano" : getAutomaticTitle(type),
         description,
+        closeText: billingBlocked ? "Ir para Assinatura" : "Entendi",
+        onClose: billingBlocked ? () => { window.location.assign("/admin/assinatura"); } : undefined,
       });
     };
 

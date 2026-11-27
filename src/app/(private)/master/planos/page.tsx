@@ -29,6 +29,7 @@ import {
 type PlanFormData = {
   name: string;
   description: string;
+  benefits: string;
   monthly_price: string;
   annual_price: string;
   max_restaurants: string;
@@ -42,6 +43,7 @@ const UNLIMITED_LIMIT = 999999;
 const initialFormData: PlanFormData = {
   name: "",
   description: "",
+  benefits: "",
   monthly_price: "",
   annual_price: "",
   max_restaurants: "",
@@ -227,6 +229,7 @@ export default function MasterPlansPage() {
     setFormData({
       name: "Plano Serviu",
       description: "Plano único com acesso completo ao cardápio digital.",
+      benefits: "Cardápio digital\nLink e QR Code",
       monthly_price: "59,90",
       annual_price: "599,90",
       max_restaurants: "",
@@ -242,6 +245,7 @@ export default function MasterPlansPage() {
     setFormData({
       name: plan.name,
       description: plan.description ?? "",
+      benefits: (plan.benefits ?? []).join("\n"),
       monthly_price: formatMoneyForInput(plan.monthly_price),
       annual_price: formatMoneyForInput(plan.annual_price),
       max_restaurants: getLimitInputValue(plan.max_restaurants),
@@ -257,6 +261,7 @@ export default function MasterPlansPage() {
     setFormData({
       name: plan.name,
       description: plan.description ?? "",
+      benefits: (plan.benefits ?? []).join("\n"),
       monthly_price: formatMoneyForInput(plan.monthly_price),
       annual_price: formatMoneyForInput(plan.annual_price),
       max_restaurants: getLimitInputValue(plan.max_restaurants),
@@ -307,6 +312,7 @@ export default function MasterPlansPage() {
       const payload = {
         name: formData.name.trim(),
         description: formData.description.trim() || undefined,
+        benefits: [...new Set(formData.benefits.split(/\r?\n/).map(item => item.trim()).filter(Boolean))],
         monthly_price: monthlyPrice,
         annual_price: annualPrice,
         max_restaurants: normalizeLimit(formData.max_restaurants),
@@ -675,6 +681,23 @@ export default function MasterPlansPage() {
                   placeholder="Descrição do plano"
                   className="mt-2 min-h-24 w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
                 />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="text-sm font-medium text-foreground">
+                  Benefícios apresentados ao cliente (um por linha)
+                </label>
+                <textarea
+                  value={formData.benefits}
+                  disabled={modalMode === "view"}
+                  onChange={(event) => updateFormField("benefits", event.target.value)}
+                  placeholder={"Ex.: Cardápio digital\nLink e QR Code\nSuporte por e-mail"}
+                  rows={4}
+                  className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary disabled:opacity-60"
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Apenas benefícios realmente disponíveis. Limites numéricos estão nos campos abaixo.
+                </p>
               </div>
 
               <div>
