@@ -14,7 +14,7 @@ type PendingCheckout = { session_id: string; plan_id: string; amount: string | n
 
 function openAsaasCheckout(raw: string) {
   const target = new URL(raw);
-  if (target.protocol !== "https:" || target.hostname !== "sandbox.asaas.com") {
+  if (target.protocol !== "https:" || !["sandbox.asaas.com", "asaas.com", "www.asaas.com"].includes(target.hostname)) {
     throw new Error("Endereço de pagamento inválido");
   }
   window.location.assign(target.toString());
