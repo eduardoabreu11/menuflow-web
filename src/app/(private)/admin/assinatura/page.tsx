@@ -2,7 +2,7 @@
 import HistoricoFinanceiro from "./HistoricoFinanceiro";
 
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -17,7 +17,6 @@ import {
 
 import AdminSidebar from "../_components/adminSidebar";
 import CheckoutAssinatura from "./CheckoutAssinatura";
-import { apiFetch } from "@/services/api";
 
 import { Button } from "@/components/ui/button";
 
@@ -61,20 +60,8 @@ export default function AssinaturaPage() {
   const [subscription, setSubscription] = useState<OwnerSubscription | null>(null);
   const [subscriptionError, setSubscriptionError] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function loadSubscription() {
-      try {
-        const response = await apiFetch("/billing/my-subscription", { method: "GET", cache: "no-store" });
-        if (!response.ok) throw new Error("Consulta da assinatura falhou");
-        const data = await response.json() as { subscription: OwnerSubscription | null };
-        if (!cancelled) { setSubscription(data.subscription ?? null); setSubscriptionError(false); }
-      } catch {
-        if (!cancelled) setSubscriptionError(true);
-      }
-    }
-    void loadSubscription();
-    return () => { cancelled = true; };
+  const handleSubscriptionChange = useCallback((next: OwnerSubscription | null, failed: boolean) => {
+    setSubscription(next); setSubscriptionError(failed);
   }, []);
 
   useEffect(() => {
@@ -102,7 +89,7 @@ export default function AssinaturaPage() {
     }
 
     return `${window.location.origin}/cardapio/${restaurant.id}/${restaurant.slug}`;
-  }, [subscription, subscriptionError]);
+  }, [restaurant]);
 
   function handleOpenCardapio() {
     if (!cardapioLink) return;
@@ -169,7 +156,7 @@ export default function AssinaturaPage() {
           </div>
         )}
 
-        <CheckoutAssinatura restaurantId={restaurant.id} />
+        <CheckoutAssinatura restaurantId={restaurant.id} onSubscriptionChange={handleSubscriptionChange} />
 
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
           <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
@@ -277,7 +264,7 @@ export default function AssinaturaPage() {
           </div>
         </div>
 
-                <HistoricoFinanceiro onSummaryChange={setFinanceSummary} />
+                <HistoricoFinanceiro key={`${subscription?.id ?? "none"}:${subscription?.status ?? "none"}:${subscription?.next_billing_date ?? "none"}`} onSummaryChange={setFinanceSummary} />
 
         <div className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-8 sm:p-6">
           <h2 className="mb-2 text-lg font-semibold text-foreground">
@@ -285,8 +272,8 @@ export default function AssinaturaPage() {
           </h2>
 
           <p className="mb-5 text-sm text-muted-foreground">
-            Para alterar plano, forma de pagamento, regularizar acesso ou
-            cancelar assinatura, fale com o suporte.
+            Para alterar plano, regularizar acesso, cancelar assinatura ou tratar
+            uma forma de pagamento indisponível, fale com o suporte.
           </p>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-center">

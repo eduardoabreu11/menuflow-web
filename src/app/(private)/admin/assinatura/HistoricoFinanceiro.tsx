@@ -6,7 +6,7 @@ import { apiFetch, getApiErrorMessage } from "@/services/api";
 
 type BillingPayment = {
   id: string;
-  entry_type?: "CHECKOUT" | "RECURRING";
+  entry_type?: "CHECKOUT" | "RECURRING" | "PIX_INITIAL" | "PIX_MONTHLY";
   restaurant_id: string;
   restaurant_name: string;
   subscription_id: string;
@@ -35,6 +35,18 @@ function formatDate(value: string | null): string {
 function statusInfo(payment: BillingPayment) {
   const status = payment.status.toUpperCase();
   const gateway = (payment.gateway_status || "").toUpperCase();
+  // Keep refunds visible as financial movements, distinct from unpaid cancellations.
+  if ([status, gateway].includes("REFUNDED")) return {label:"Estornado",style:"bg-slate-100 text-slate-600"};
+  if ([status, gateway].includes("PARTIALLY_REFUNDED")) return {label:"Estorno parcial",style:"bg-slate-100 text-slate-600"};
+  if ([status, gateway].some((value) => ["REFUND_REQUESTED","REFUND_IN_PROGRESS"].includes(value))) return {label:"Em revisão",style:"bg-amber-100 text-amber-700"};
+  if (payment.entry_type === "PIX_INITIAL" || payment.entry_type === "PIX_MONTHLY") {
+    if (["REFUNDED","REFUND_REQUESTED","REFUND_IN_PROGRESS","CHARGEBACK_REQUESTED","CHARGEBACK_DISPUTE","AWAITING_CHARGEBACK_REVERSAL"].includes(gateway)) return {label:"Em revisão",style:"bg-amber-100 text-amber-700"};
+    if (status === "PAID") return {label:"Pago",style:"bg-emerald-100 text-emerald-700"};
+    if (status === "CANCELED" || gateway === "DELETED") return {label:"Cancelado",style:"bg-slate-100 text-slate-600"};
+    if (["CONFIRMED","RECEIVED"].includes(gateway)) return {label:"Em confirmação",style:"bg-amber-100 text-amber-700"};
+    if (status === "OVERDUE" || gateway === "OVERDUE") return {label:"Vencido",style:"bg-red-100 text-red-700"};
+    return {label:"Pendente",style:"bg-amber-100 text-amber-700"};
+  }
   if (["PAID", "CONFIRMED", "RECEIVED"].includes(status) || ["RECEIVED", "CONFIRMED"].includes(gateway)) {
     return { label: "Pago", style: "bg-emerald-100 text-emerald-700" };
   }
@@ -66,7 +78,7 @@ export default function HistoricoFinanceiro({ onSummaryChange }: { onSummaryChan
       onSummaryChange?.({
         total: nextPayments.length,
         paid: nextPayments.filter((payment) => statusInfo(payment).label === "Pago").length,
-        pending: nextPayments.filter((payment) => ["Pendente", "Vencido"].includes(statusInfo(payment).label)).length,
+        pending: nextPayments.filter((payment) => ["Pendente", "Vencido", "Em confirmação", "Em revisão"].includes(statusInfo(payment).label)).length,
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Falha ao consultar pagamentos.");
@@ -80,7 +92,7 @@ export default function HistoricoFinanceiro({ onSummaryChange }: { onSummaryChan
 
   const summary = useMemo(() => ({
     paid: payments.filter((payment) => statusInfo(payment).label === "Pago").length,
-    pending: payments.filter((payment) => ["Pendente", "Vencido"].includes(statusInfo(payment).label)).length,
+    pending: payments.filter((payment) => ["Pendente", "Vencido", "Em confirmação", "Em revisão"].includes(statusInfo(payment).label)).length,
   }), [payments]);
 
   return (
@@ -90,7 +102,7 @@ export default function HistoricoFinanceiro({ onSummaryChange }: { onSummaryChan
           <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
             <Receipt size={20} className="text-primary" /> Histórico financeiro
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">Contratações confirmadas e cobranças recorrentes registradas pelo Serviu.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Contratações e mensalidades registradas pelo Serviu.</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50">
           <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Atualizar
@@ -120,14 +132,15 @@ export default function HistoricoFinanceiro({ onSummaryChange }: { onSummaryChan
           {payments.map((payment) => {
             const status = statusInfo(payment);
             const amount = Number(payment.amount);
-            const validLink = payment.payment_url && /^https:\/\//i.test(payment.payment_url) ? payment.payment_url : null;
+            const isPix = payment.entry_type === "PIX_INITIAL" || payment.entry_type === "PIX_MONTHLY";
+            const validLink = !isPix && payment.payment_url && /^https:\/\//i.test(payment.payment_url) ? payment.payment_url : null;
             return (
               <div key={payment.id} className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-foreground">{Number.isFinite(amount) ? money.format(amount) : "Valor indisponível"}</span>
                     <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${status.style}`}>{status.label}</span>
-                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{payment.entry_type === "CHECKOUT" ? "Contratação inicial" : "Mensalidade"}</span>
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{payment.entry_type === "CHECKOUT" ? "Contratação inicial" : payment.entry_type === "PIX_INITIAL" ? "Contratação PIX" : payment.entry_type === "PIX_MONTHLY" ? "Mensalidade PIX" : "Mensalidade"}</span>
                   </div>
                   {status.label === "Pendente" && payment.due_date?.slice(0,10) < new Date().toLocaleDateString("en-CA") && (
                     <p className="text-xs text-amber-700">Vencimento anterior a hoje; status registrado ainda pendente. Confira a cobrança no Asaas.</p>
@@ -143,7 +156,7 @@ export default function HistoricoFinanceiro({ onSummaryChange }: { onSummaryChan
               </div>
             );
           })}
-          <p className="text-xs text-muted-foreground">Exibindo até 100 registros recentes. A contratação inicial é baseada no evento CHECKOUT_PAID processado; as mensalidades mantêm seus próprios status.</p>
+          <p className="text-xs text-muted-foreground">Exibindo até 100 registros recentes. O cartão inicial é confirmado pelo checkout; os pagamentos PIX acompanham o status registrado pelo Serviu. Para pagar PIX, consulte a cobrança atual acima.</p>
         </div>
       )}
     </section>
