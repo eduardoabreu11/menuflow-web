@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFeedback } from "@/context/FeedbackContext";
 import { apiFetch, getApiErrorMessage } from "@/services/api";
 
 type Method = "PIX" | "CREDIT_CARD";
@@ -47,7 +48,8 @@ function safeLink(raw:string|null){
   }catch{return null;}
 }
 
-export default function AlterarPagamento({subscriptionId,onChanged,onAvailability,onInvoiceSwitch}:{subscriptionId:string;onChanged:()=>void;onAvailability:(enabled:boolean)=>void;onInvoiceSwitch:(inProgress:boolean)=>void}){
+export default function AlterarPagamento({subscriptionId,onChanged,onAvailability,onInvoiceSwitch,onMutating}:{subscriptionId:string;onChanged:()=>void;onAvailability:(enabled:boolean)=>void;onInvoiceSwitch:(inProgress:boolean)=>void;onMutating?:()=>void}){
+  const { confirmAction } = useFeedback();
   const [state,setState]=useState<State|null>(null);
   const [opened,setOpened]=useState(false);
   const [choice,setChoice]=useState<Method|"">("");
@@ -76,6 +78,7 @@ export default function AlterarPagamento({subscriptionId,onChanged,onAvailabilit
     const checkoutWindow=action==="confirm"&&"target" in value&&value.target==="CREDIT_CARD"?window.open("about:blank","_blank"):null;
     if(checkoutWindow)checkoutWindow.opener=null;
     if(action==="confirm"&&"target" in value&&value.target==="CREDIT_CARD")onInvoiceSwitch(true);
+    if(action!=="preview") onMutating?.();
     lock.current=true;setBusy(true);setReview(null);setError("");setMessage("");
     try{
       const r=await apiFetch(endpoint,{method:"POST",body:JSON.stringify({action,...value})});
@@ -104,6 +107,14 @@ export default function AlterarPagamento({subscriptionId,onChanged,onAvailabilit
       }catch{setState(null);onAvailability(false);}
       if(action!=="preview")onChanged();
     }finally{setBusy(false);lock.current=false;}
+  }
+
+  async function confirmCancel(change: Change) {
+    if(lock.current) return;
+    lock.current=true; setBusy(true);
+    const accepted=await confirmAction({title:change.stage==="REQUESTED"?"Cancelar solicitação?":"Cancelar troca?",description:change.stage==="REQUESTED"?"Cancelar a solicitação de troca?":"Cancelar a troca e voltar ao PIX? A confirmação depende do Asaas.",type:"danger",confirmText:"Confirmar cancelamento"});
+    lock.current=false; setBusy(false);
+    if(accepted) await act("cancel",{intentId:change.id});
   }
 
   function preview(){
@@ -135,7 +146,7 @@ export default function AlterarPagamento({subscriptionId,onChanged,onAvailabilit
         <div className="flex flex-wrap gap-2">
           {link&&!busy&&<a href={link} target="_blank" rel="noopener noreferrer" className={primary}>Abrir checkout Asaas</a>}
           {a.stage!=="REQUESTED"&&<button type="button" disabled={busy} className={secondary} onClick={()=>void act("refresh",{intentId:a.id})}>{busy?"Consultando...":"Atualizar situação"}</button>}
-          {a.canCancel&&<button type="button" disabled={busy} className={secondary} onClick={()=>{if(window.confirm(a.stage==="REQUESTED"?"Cancelar a solicitação de troca?":"Cancelar a troca e voltar ao PIX? A confirmação depende do Asaas."))void act("cancel",{intentId:a.id});}}>Cancelar {a.stage==="REQUESTED"?"solicitação":"troca"}</button>}
+          {a.canCancel&&<button type="button" disabled={busy} className={secondary} onClick={()=>void confirmCancel(a)}>Cancelar {a.stage==="REQUESTED"?"solicitação":"troca"}</button>}
         </div>
         {a.stage==="CARD_SCHEDULED"&&!a.canCancel&&<p className="text-xs text-muted-foreground">O cancelamento ficará disponível após a janela de segurança do checkout, se a cobrança continuar pendente.</p>}
       </div>:opened&&current&&state.invoiceState==="OPEN"&&state.canChoose?<div className="space-y-3">

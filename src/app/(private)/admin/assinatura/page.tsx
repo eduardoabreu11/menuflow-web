@@ -1,5 +1,6 @@
 "use client";
 import HistoricoFinanceiro from "./HistoricoFinanceiro";
+import { useAuth } from "@/context/AuthContext";
 
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -33,7 +34,12 @@ type OwnerSubscription = {
   next_billing_date: string | null;
 };
 
-function getPlanStatusInfo(subscription: OwnerSubscription | null, error: boolean) {
+type FinanceSummary = { total: number; paid: number; pending: number };
+const subscriptionKey = "billing:subscription";
+const summaryKey = "billing:summary";
+
+function getPlanStatusInfo(subscription: OwnerSubscription | null, error: boolean, ready: boolean) {
+  if (!ready && !error) return {label:"Consultando assinatura",description:"Aguarde a consulta da situação financeira.",badgeClass:"bg-muted text-muted-foreground",cardClass:"border-border bg-card"};
   if (error) return {
     label: "Não foi possível consultar", description: "Tente atualizar a página para consultar sua assinatura.",
     badgeClass: "bg-orange-100 text-orange-700", cardClass: "border-orange-500/20 bg-orange-500/10",
@@ -53,16 +59,44 @@ function getPlanStatusInfo(subscription: OwnerSubscription | null, error: boolea
   };
 }
 export default function AssinaturaPage() {
+  const { user } = useAuth();
+  return <AssinaturaContent key={`${user?.id ?? "none"}:${user?.role ?? ""}`} />;
+}
+
+function AssinaturaContent() {
   const router = useRouter();
-  const [financeSummary, setFinanceSummary] = useState<{ total: number; paid: number; pending: number } | null>(null);
+  const { viewCache } = useAuth();
+  const [financeSummary, setFinanceSummary] = useState<FinanceSummary | null>(() => (viewCache.get(summaryKey) as FinanceSummary | undefined) ?? null);
+  const [revision, setRevision] = useState(0);
+  const [checking, setChecking] = useState(true);
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
-  const [subscription, setSubscription] = useState<OwnerSubscription | null>(null);
+  const [subscription, setSubscription] = useState<OwnerSubscription | null>(() => (viewCache.get(subscriptionKey) as OwnerSubscription | undefined) ?? null);
+  const [subscriptionReady, setSubscriptionReady] = useState(() => Boolean(viewCache.get(subscriptionKey)));
   const [subscriptionError, setSubscriptionError] = useState(false);
 
   const handleSubscriptionChange = useCallback((next: OwnerSubscription | null, failed: boolean) => {
-    setSubscription(next); setSubscriptionError(failed);
-  }, []);
+    setSubscription(next); setSubscriptionError(failed); setSubscriptionReady(!failed);
+    if (failed) viewCache.delete(subscriptionKey); else viewCache.set(subscriptionKey,next);
+  }, [viewCache]);
+
+  const handleSummaryChange = useCallback((next: FinanceSummary | null) => {
+    setFinanceSummary(next);
+    if (next) viewCache.set(summaryKey, next); else viewCache.delete(summaryKey);
+  }, [viewCache]);
+
+  const invalidateCache = useCallback(() => {
+    viewCache.delete(subscriptionKey);
+    viewCache.delete(summaryKey);
+    viewCache.delete("billing:history");
+  }, [viewCache]);
+
+  const handleFinancialChange = useCallback(() => {
+    viewCache.delete("billing:history");
+    viewCache.delete(summaryKey);
+    setFinanceSummary(null);
+    setRevision(n => n+1);
+  }, [viewCache]);
 
   useEffect(() => {
   const selectedRestaurant = getSelectedRestaurant();
@@ -78,8 +112,8 @@ export default function AssinaturaPage() {
 }, [router]);
 
   const statusInfo = useMemo(() => {
-    return getPlanStatusInfo(subscription, subscriptionError);
-  }, [subscription, subscriptionError]);
+    return getPlanStatusInfo(subscription, subscriptionError, subscriptionReady);
+  }, [subscription, subscriptionError, subscriptionReady]);
 
   const cardapioLink = useMemo(() => {
     if (!restaurant) return "";
@@ -156,7 +190,8 @@ export default function AssinaturaPage() {
           </div>
         )}
 
-        <CheckoutAssinatura restaurantId={restaurant.id} onSubscriptionChange={handleSubscriptionChange} />
+        <CheckoutAssinatura restaurantId={restaurant.id} onSubscriptionChange={handleSubscriptionChange} onCheckingChange={setChecking} onFinancialChange={handleFinancialChange} onMutationStart={invalidateCache} cachedSubscription={subscription} />
+        {checking && subscriptionReady && <p role="status" className="my-2 text-xs text-muted-foreground">Atualizando informações da assinatura...</p>}
 
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
           <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
@@ -167,11 +202,11 @@ export default function AssinaturaPage() {
             <p className="text-sm text-muted-foreground">Plano atual</p>
 
             <h3 className="mt-2 text-xl font-bold text-foreground">
-              {subscription?.plan_name ?? "Nenhum plano contratado"}
+              {subscriptionError ? "Consulta indisponível" : subscriptionReady ? (subscription?.plan_name ?? (subscription ? "Plano não informado" : "Nenhum plano contratado")) : <span role="status" aria-label="Carregando plano" className="block h-5 w-3/5 motion-safe:animate-pulse rounded-md bg-muted" />}
             </h3>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              {subscription ? `Mensalidade: ${subscription.monthly_price == null ? "não informada" : Number(subscription.monthly_price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : "Contrate um plano para liberar as funcionalidades."}
+              {!subscriptionReady ? (subscriptionError ? "Atualize para conferir seu plano." : "Consultando plano atual...") : subscription ? `Mensalidade: ${subscription.monthly_price == null ? "não informada" : Number(subscription.monthly_price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : "Contrate um plano para liberar as funcionalidades."}
             </p>
           </div>
 
@@ -219,11 +254,11 @@ export default function AssinaturaPage() {
             <p className="text-sm text-muted-foreground">Histórico</p>
 
             <h3 className="mt-2 text-lg font-semibold text-foreground">
-              {financeSummary ? `${financeSummary.total} cobrança(s)` : "Aguardando dados"}
+              {financeSummary && (!checking || financeSummary.total > 0) ? `${financeSummary.total} cobrança(s)` : "Aguardando dados"}
             </h3>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              {financeSummary ? `${financeSummary.paid} paga(s) · ${financeSummary.pending} pendente(s) ou vencida(s)` : "Consulte os pagamentos no histórico abaixo."}
+              {financeSummary && (!checking || financeSummary.total > 0) ? `${financeSummary.paid} paga(s) · ${financeSummary.pending} pendente(s) ou vencida(s)` : "Consulte os pagamentos no histórico abaixo."}
             </p>
           </div>
         </div>
@@ -264,7 +299,7 @@ export default function AssinaturaPage() {
           </div>
         </div>
 
-                <HistoricoFinanceiro key={`${subscription?.id ?? "none"}:${subscription?.status ?? "none"}:${subscription?.next_billing_date ?? "none"}`} onSummaryChange={setFinanceSummary} />
+                <HistoricoFinanceiro refreshKey={`${subscription?.id ?? "none"}:${subscription?.status ?? "none"}:${subscription?.next_billing_date ?? "none"}:${revision}`} onSummaryChange={handleSummaryChange} />
 
         <div className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-8 sm:p-6">
           <h2 className="mb-2 text-lg font-semibold text-foreground">

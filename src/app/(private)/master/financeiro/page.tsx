@@ -1,5 +1,7 @@
 "use client";
 
+import { useFeedback } from "@/context/FeedbackContext";
+
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -318,6 +320,7 @@ async function fetchFinanceData() {
 }
 
 export default function MasterFinanceiroPage() {
+  const { confirmAction } = useFeedback();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [reminders, setReminders] = useState<PaymentReminder[]>([]);
@@ -670,9 +673,7 @@ export default function MasterFinanceiroPage() {
   }
 
   async function handleGenerateMonthlyPayments() {
-    const confirmed = window.confirm(
-      "Deseja gerar as faturas mensais das assinaturas ativas? O sistema não vai duplicar meses que já possuem fatura pendente, paga ou atrasada.",
-    );
+    const confirmed = await confirmAction({title:"Confirmar geração", description:"Deseja gerar as faturas mensais das assinaturas ativas? O sistema não vai duplicar meses que já possuem fatura pendente, paga ou atrasada.", confirmText:"Gerar cobrança", type:"warning"});
 
     if (!confirmed) return;
 
@@ -762,9 +763,7 @@ export default function MasterFinanceiroPage() {
       const invoiceUrl = getPaymentInvoiceUrl(createdPayment);
 
       if (invoiceUrl) {
-        const openInvoice = window.confirm(
-          "Fatura criada no Asaas com sucesso. Deseja abrir o link de pagamento agora?",
-        );
+        const openInvoice = await confirmAction({title:"Abrir cobrança?", description:"Fatura criada no Asaas com sucesso. Deseja abrir o link de pagamento agora?", confirmText:"Abrir cobrança", type:"info"});
 
         if (openInvoice) {
           window.open(invoiceUrl, "_blank", "noopener,noreferrer");
@@ -786,9 +785,7 @@ export default function MasterFinanceiroPage() {
       return;
     }
 
-    const confirmed = window.confirm(
-      "Deseja gerar uma cobrança no Asaas para esta fatura?",
-    );
+    const confirmed = await confirmAction({title:"Confirmar geração", description:"Deseja gerar uma cobrança no Asaas para esta fatura?", confirmText:"Gerar cobrança", type:"warning"});
 
     if (!confirmed) return;
 
@@ -810,9 +807,7 @@ export default function MasterFinanceiroPage() {
       const invoiceUrl = getPaymentInvoiceUrl(result.payment);
 
       if (invoiceUrl) {
-        const openNow = window.confirm(
-          "Cobrança Asaas gerada com sucesso. Deseja abrir a fatura agora?",
-        );
+        const openNow = await confirmAction({title:"Abrir cobrança?", description:"Cobrança Asaas gerada com sucesso. Deseja abrir a fatura agora?", confirmText:"Abrir cobrança", type:"info"});
 
         if (openNow) {
           window.open(invoiceUrl, "_blank", "noopener,noreferrer");
@@ -840,7 +835,7 @@ export default function MasterFinanceiroPage() {
       return;
     }
 
-    const confirmed = window.confirm("Deseja marcar esta fatura como paga?");
+    const confirmed = await confirmAction({title:"Confirmar baixa manual", description:"Deseja marcar esta fatura como paga?", confirmText:"Marcar como paga", type:"warning"});
 
     if (!confirmed) return;
 
@@ -867,9 +862,7 @@ export default function MasterFinanceiroPage() {
   }
 
   async function handleCancelPayment(payment: Payment) {
-    const confirmed = window.confirm(
-      "Deseja cancelar esta fatura? Essa ação não marca como paga.",
-    );
+    const confirmed = await confirmAction({title:"Cancelar fatura?", description:"Deseja cancelar esta fatura? Essa ação não marca como paga.", confirmText:"Cancelar fatura", type:"danger"});
 
     if (!confirmed) return;
 
@@ -896,16 +889,14 @@ export default function MasterFinanceiroPage() {
   }
 
   async function handleDeletePayment(payment: Payment) {
-    const confirmed = window.confirm(
-      [
+    const confirmed = await confirmAction({title:"Confirmar exclusão", description:[
         "Deseja excluir esta fatura do banco de dados?",
         "",
         "Atenção:",
         "- Fatura paga não pode ser excluída.",
         "- Fatura Asaas precisa estar cancelada antes de excluir.",
         "- Essa ação remove a fatura e os lembretes vinculados.",
-      ].join("\n"),
-    );
+      ].join("\n"), confirmText:"Excluir", type:"danger"});
 
     if (!confirmed) return;
 

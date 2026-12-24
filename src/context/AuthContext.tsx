@@ -31,6 +31,7 @@ type AuthContextData = {
   signIn: (data: LoginData) => Promise<AuthUser>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  viewCache: Map<string, unknown>;
 };
 
 const AuthContext = createContext<AuthContextData | null>(null);
@@ -43,10 +44,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const viewCache = useMemo(() => new Map<string, unknown>(), [user?.id, user?.role]);
+
   const clearSession = useCallback(() => {
+    viewCache.clear();
     setUser(null);
     clearSelectedRestaurant();
-  }, []);
+  }, [viewCache]);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -62,6 +66,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   async function signIn(data: LoginData) {
     const result = await loginRequest(data);
 
+    viewCache.clear();
     clearSelectedRestaurant();
     setUser(result.user);
 
@@ -113,8 +118,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       signIn,
       signOut,
       refreshUser,
+      viewCache,
     }),
-    [user, loading, refreshUser],
+    [user, loading, refreshUser, viewCache],
   );
 
   return (

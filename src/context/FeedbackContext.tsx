@@ -7,9 +7,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 type FeedbackType =
@@ -27,7 +30,10 @@ type FeedbackOptions = {
   onClose?: () => void;
 };
 
+type ConfirmationOptions = { title: string; description: string; confirmText?: string; type?: FeedbackType; };
+
 type FeedbackContextData = {
+  confirmAction: (options: ConfirmationOptions) => Promise<boolean>;
   show: (options: FeedbackOptions) => void;
 
   success: (
@@ -143,6 +149,30 @@ export function FeedbackProvider({
 }: {
   children: ReactNode;
 }) {
+  const pathname = usePathname();
+  const { user } = useAuth();
+  const [confirmation, setConfirmation] = useState<(ConfirmationOptions & {scope:string}) | null>(null);
+  const scope = `${pathname}:${user?.id ?? "anonymous"}:${user?.role ?? ""}`;
+  const resolver = useRef<((accepted: boolean) => void) | null>(null);
+
+  const settle = useCallback((accepted: boolean) => {
+    const resolve = resolver.current;
+    resolver.current = null;
+    setConfirmation(null);
+    resolve?.(accepted);
+  }, []);
+
+  const confirmAction = useCallback((options: ConfirmationOptions) => {
+    if (resolver.current) return Promise.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      resolver.current = resolve;
+      setConfirmation({...options,scope});
+    });
+  }, [scope]);
+
+  // Navigation or account changes always dismiss an unanswered confirmation.
+  useEffect(() => () => { settle(false); }, [scope, settle]);
+
   const [feedback, setFeedback] =
     useState<FeedbackState>(
       INITIAL_STATE,
@@ -286,6 +316,7 @@ export function FeedbackProvider({
   const value = useMemo(
     () => ({
       show,
+      confirmAction,
       success,
       error,
       warning,
@@ -293,6 +324,7 @@ export function FeedbackProvider({
     }),
     [
       show,
+      confirmAction,
       success,
       error,
       warning,
@@ -307,7 +339,7 @@ export function FeedbackProvider({
       {children}
 
       <ConfirmDialog
-        open={feedback.open}
+        open={feedback.open && !confirmation}
         onOpenChange={
           handleOpenChange
         }
@@ -320,15 +352,30 @@ export function FeedbackProvider({
           feedback.closeText
         }
       />
+      <ConfirmDialog
+        open={confirmation !== null && confirmation.scope === scope}
+        onOpenChange={(open) => { if (!open) settle(false); }}
+        title={confirmation?.title ?? ""}
+        description={confirmation?.description ?? ""}
+        type={confirmation?.type ?? "warning"}
+        confirmText={confirmation?.confirmText ?? "Confirmar"}
+        cancelText="Voltar"
+        onConfirm={() => settle(confirmation?.scope === scope)}
+      />
     </FeedbackContext.Provider>
   );
 }
 
 export function useFeedback() {
-  const context =
-    useContext(
-      FeedbackContext,
-    );
+  const context = useContext(FeedbackContext);
+  const active = useRef(false);
+  useEffect(() => { active.current=true; return () => { active.current=false; }; }, []);
+  const requestConfirmation = context?.confirmAction;
+  const confirmAction = useCallback(async (options: ConfirmationOptions) => {
+    if (!active.current || !requestConfirmation) return false;
+    const accepted = await requestConfirmation(options);
+    return active.current && accepted;
+  }, [requestConfirmation]);
 
   if (!context) {
     throw new Error(
@@ -336,5 +383,5 @@ export function useFeedback() {
     );
   }
 
-  return context;
+  return { ...context, confirmAction };
 }

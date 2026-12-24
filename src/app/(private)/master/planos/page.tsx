@@ -1,5 +1,7 @@
 "use client";
 
+import { useFeedback } from "@/context/FeedbackContext";
+
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -163,6 +165,7 @@ function getLimitInputValue(value: number | string | null | undefined) {
 }
 
 export default function MasterPlansPage() {
+  const { confirmAction } = useFeedback();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
 
@@ -351,7 +354,7 @@ export default function MasterPlansPage() {
       return;
     }
 
-    const confirmed = confirm(`Deseja desativar o plano "${plan.name}"?`);
+    const confirmed = await confirmAction({title:"Desativar plano?", description:`Deseja desativar o plano "${plan.name}"?`, confirmText:"Desativar plano", type:"warning"});
 
     if (!confirmed) return;
 
@@ -375,9 +378,7 @@ export default function MasterPlansPage() {
   }
 
   async function handleDeletePlan(plan: Plan) {
-    const confirmed = confirm(
-      `Tem certeza que deseja excluir o plano "${plan.name}"? Essa ação não poderá ser desfeita.`,
-    );
+    const confirmed = await confirmAction({title:"Confirmar exclusão", description:`Tem certeza que deseja excluir o plano "${plan.name}"? Essa ação não poderá ser desfeita.`, confirmText:"Excluir", type:"danger"});
 
     if (!confirmed) return;
 

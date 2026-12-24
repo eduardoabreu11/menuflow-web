@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useFeedback } from "@/context/FeedbackContext";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import PlanRestaurantUsage from "./PlanRestaurantUsage";
@@ -26,6 +28,7 @@ import {
 } from "@/services/restaurantService";
 
 export default function MeusRestaurantesPage() {
+  const { confirmAction } = useFeedback();
   const router = useRouter();
 
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -60,7 +63,7 @@ export default function MeusRestaurantesPage() {
 
   async function handleDelete(restaurant: Restaurant) {
     if (deletingId) return;
-    if (!window.confirm(`Excluir "${restaurant.name}" da sua lista? O restaurante será arquivado e deixará de consumir uma vaga do plano. A assinatura não será cancelada.`)) return;
+    if (!(await confirmAction({title:"Excluir restaurante?", description:`Excluir "${restaurant.name}" da sua lista? O restaurante será arquivado e deixará de consumir uma vaga do plano. A assinatura não será cancelada.`, confirmText:"Excluir restaurante", type:"danger"}))) return;
     setDeletingId(restaurant.id);
     try {
       await deleteRestaurant(restaurant.id);

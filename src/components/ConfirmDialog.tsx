@@ -3,6 +3,7 @@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -32,6 +33,7 @@ type ConfirmDialogProps = {
   type?: ConfirmDialogType;
   confirmText?: string;
   closeText?: string;
+  cancelText?: string;
   loading?: boolean;
   onConfirm?: () => void | Promise<void>;
 };
@@ -84,6 +86,7 @@ export default function ConfirmDialog({
   type = "success",
   confirmText = "Confirmar",
   closeText = "Entendi",
+  cancelText = "Cancelar",
   loading = false,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -109,7 +112,7 @@ export default function ConfirmDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="w-[calc(100%-2rem)] max-w-[430px] rounded-3xl border-border/70 bg-background p-0 shadow-2xl sm:w-full">
+      <DialogContent overlayClassName="z-[200] bg-black/40" showCloseButton={!loading} className="z-[201] w-[calc(100%-2rem)] max-w-[430px] rounded-3xl border-border/70 bg-background p-0 shadow-2xl sm:w-full">
         <div className="px-6 pb-6 pt-7 sm:px-7 sm:pb-7 sm:pt-8">
           <DialogHeader className="space-y-0 text-center">
             <div
@@ -126,9 +129,9 @@ export default function ConfirmDialog({
             </DialogTitle>
           </DialogHeader>
 
-          <p className="mx-auto mt-3 max-w-[340px] text-center text-sm leading-6 text-muted-foreground">
+          <DialogDescription className="mx-auto mt-3 max-w-[340px] whitespace-pre-line text-center text-sm leading-6 text-muted-foreground">
             {description}
-          </p>
+          </DialogDescription>
 
           <DialogFooter className="mt-7 gap-2 sm:flex-row sm:justify-center">
             {hasConfirmAction ? (
@@ -140,7 +143,7 @@ export default function ConfirmDialog({
                   onClick={() => onOpenChange(false)}
                   className="h-11 min-w-[130px] rounded-xl"
                 >
-                  Cancelar
+                  {cancelText}
                 </Button>
 
                 <Button
@@ -148,7 +151,7 @@ export default function ConfirmDialog({
                   variant={isDanger ? "destructive" : "default"}
                   disabled={loading}
                   onClick={handleConfirm}
-                  className="h-11 min-w-[130px] rounded-xl"
+                  className={`h-11 min-w-[130px] rounded-xl ${isDanger ? "bg-red-600 text-white hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-700" : ""}`}
                 >
                   {loading ? (
                     <>

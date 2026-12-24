@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useFeedback } from "@/context/FeedbackContext";
+import { LoadingState, SkeletonLines } from "@/components/LoadingState";
 import AlterarPagamento from "./AlterarPagamento";
 import { apiFetch, getApiErrorMessage } from "@/services/api";
 
@@ -27,7 +29,9 @@ function openAsaasCheckout(raw: string) {
   window.location.assign(target.toString());
 }
 
-export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange }: { restaurantId: string; onSubscriptionChange?: (subscription: Subscription, failed: boolean) => void }) {
+export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange, onCheckingChange, onFinancialChange, onMutationStart, cachedSubscription }: { restaurantId: string; onSubscriptionChange?: (subscription: Subscription, failed: boolean) => void; onCheckingChange?: (checking: boolean) => void; onFinancialChange?: () => void; onMutationStart?: () => void; cachedSubscription?: Subscription }) {
+  const { confirmAction } = useFeedback();
+  const [operation, setOperation] = useState<"pix"|"card"|"cancel"|null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subscription, setSubscription] = useState<Subscription>(null);
   const [pending, setPending] = useState<PendingCheckout>(null);
@@ -41,7 +45,11 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
   const [pix, setPix] = useState<PixPayment|null>(null);
   const [copied, setCopied] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const loadedOnce = useRef(false);
   const busy = useRef(false);
+  const alive = useRef(false);
+  const lastFinancialState = useRef<string | null>(null);
+  useEffect(() => { alive.current=true; return () => { alive.current=false; }; }, []);
   const [checking, setChecking] = useState(false);
   const [paymentPanelEnabled, setPaymentPanelEnabled] = useState(false);
   const [invoiceSwitch, setInvoiceSwitch] = useState(false);
@@ -49,16 +57,17 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
   const load = useCallback(async (silent = false, afterMutation = false) => {
     if (busy.current && !afterMutation) return;
     busy.current = true;
-    if (!silent) setLoading(true);
-    setChecking(true); setError(""); setCopied(false);
+    if (!silent && !loadedOnce.current) setLoading(true);
+    setChecking(true); onCheckingChange?.(true); setError(""); setCopied(false);
     // Discard stale payment data before refreshing. Never reuse a QR from an earlier response.
     setPix(null); setLoaded(false);
     let baseLoaded = false;
     try {
-      const [plansRes, subRes, checkoutRes] = await Promise.all([
+      const [plansRes, subRes, checkoutRes, availabilityResult] = await Promise.all([
         apiFetch("/billing/available-plans", { method: "GET", cache: "no-store" }),
         apiFetch("/billing/my-subscription", { method: "GET", cache: "no-store" }),
         apiFetch("/billing/pending-checkout", { method: "GET", cache: "no-store" }),
+        apiFetch("/billing/pix/availability", {method:"GET",cache:"no-store"}).then(response => ({response, error:null}), error => ({response:null, error})),
       ]);
       if (!plansRes.ok) throw new Error(await getApiErrorMessage(plansRes, "Não foi possível consultar planos"));
       if (!subRes.ok) throw new Error(await getApiErrorMessage(subRes, "Não foi possível consultar assinatura"));
@@ -66,12 +75,14 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
       const available = await plansRes.json() as Plan[];
       const current = await subRes.json() as {subscription: Subscription};
       const checkout = await checkoutRes.json() as {checkout: PendingCheckout};
+      if (!alive.current) return;
       setPlans(available); setSubscription(current.subscription); setPending(checkout.checkout);
       onSubscriptionChange?.(current.subscription, false);
       baseLoaded = true;
       setPlanId(before => available.some(p => p.id === before) ? before : "");
       // Older production APIs have no availability endpoint. Card remains unchanged there.
-      const response = await apiFetch("/billing/pix/availability", {method:"GET",cache:"no-store"});
+      if (!availabilityResult.response) throw availabilityResult.error;
+      const response = availabilityResult.response;
       let next = unavailable;
       if (response.ok) {
         const data = await response.json() as Partial<PixAvailability>;
@@ -81,21 +92,33 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
       }
       setAvailability(next);
       if (!next.enabled) setMethod(before => before === "PIX" ? "" : before);
-      setLoaded(true);
+      let nextPix: PixPayment | null = null;
       if (next.enabled && next.is_pix && next.has_current_payment && !checkout.checkout) {
         const p = await apiFetch("/billing/pix/current", {method:"GET",cache:"no-store"});
         if (!p.ok) throw new Error(await getApiErrorMessage(p,"Não foi possível consultar a cobrança PIX"));
         const result = await p.json() as {payment:PixPayment};
         if (result.payment.subscription_id !== current.subscription?.id) throw new Error("Assinatura atualizada. Consulte novamente.");
-        setPix(result.payment);
+        if (!alive.current) return;
+        nextPix = result.payment;
+        setPix(nextPix);
       }
+      if (!alive.current) return;
+      const financialState = JSON.stringify([current.subscription?.id,current.subscription?.status,current.subscription?.next_billing_date,nextPix?.payment_id,nextPix?.status]);
+      if (afterMutation || (lastFinancialState.current !== null && lastFinancialState.current !== financialState)) onFinancialChange?.();
+      lastFinancialState.current=financialState;
+      loadedOnce.current=true;
+      setLoaded(true);
     } catch(e) {
       setError(e instanceof Error ? e.message : "Erro ao consultar assinatura");
       // Keep checkout actions disabled if account state could not be verified.
       setLoaded(false);
-      if (!baseLoaded) onSubscriptionChange?.(null,true);
-    } finally { setLoading(false); setChecking(false); busy.current=false; }
-  }, [onSubscriptionChange]);
+      if (alive.current && !baseLoaded) onSubscriptionChange?.(null,true);
+      if (alive.current && afterMutation) onFinancialChange?.();
+    } finally {
+      if (alive.current) { setLoading(false); setChecking(false); onCheckingChange?.(false); }
+      busy.current=false;
+    }
+  }, [onSubscriptionChange,onCheckingChange,onFinancialChange]);
 
   useEffect(() => { void load(); }, [load]);
   // Only GETs are repeated. No automatic POST or client-side access release.
@@ -108,7 +131,7 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
 
   async function startPix() {
     if (method !== "PIX" || !loaded || busy.current || !availability.enabled || !planId || !restaurantId || pending || subscription) return;
-    busy.current=true; setSubmitting(true); setError(""); setLoaded(false);
+    busy.current=true; onMutationStart?.(); setSubmitting(true); setOperation("pix"); setError(""); setLoaded(false);
     let failure="";
     try {
       const response = await apiFetch("/billing/pix/checkout", {method:"POST",body:JSON.stringify({restaurant_id:restaurantId,plan_id:planId})});
@@ -117,14 +140,14 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
       await response.json();
     } catch(e) { failure=e instanceof Error ? e.message : "Falha ao iniciar PIX"; }
     finally {
-      await load(false,true);
+      if (alive.current) await load(false,true);
       if (failure) setError(failure + ". Confira a situação antes de iniciar outro pagamento.");
-      setSubmitting(false); busy.current=false;
+      setSubmitting(false); setOperation(null); busy.current=false;
     }
   }
 
   async function copyPix() {
-    if (!pix?.qr_code?.payload) return;
+    if (!loaded || checking || submitting || !pix?.qr_code?.payload) return;
     try { await navigator.clipboard.writeText(pix.qr_code.payload); setCopied(true); }
     catch { setError("Não foi possível copiar automaticamente. Selecione o código abaixo e copie manualmente."); }
   }
@@ -132,7 +155,7 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
   async function startCheckout() {
     if (method !== "CARD" || !loaded || busy.current || !planId || !restaurantId || submitting || pending || subscription) return;
     busy.current=true;
-    setSubmitting(true); setError("");
+    onMutationStart?.(); setSubmitting(true); setOperation("card"); setError("");
     try {
       const response = await apiFetch("/billing/checkout", {
         method: "POST", body: JSON.stringify({ restaurant_id: restaurantId, plan_id: planId }),
@@ -140,34 +163,40 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
       if (!response.ok) throw new Error(await getApiErrorMessage(response, "Não foi possível iniciar pagamento"));
       const data = await response.json() as {checkout_url?: string};
       if (!data.checkout_url) throw new Error("Asaas não retornou link de pagamento");
-      openAsaasCheckout(data.checkout_url);
+      if (alive.current) openAsaasCheckout(data.checkout_url);
     } catch(e) {
       const message = e instanceof Error ? e.message : "Erro ao iniciar pagamento";
-      setSubmitting(false); busy.current=false;
-      await load();
+      setSubmitting(false); setOperation(null); busy.current=false;
+      if (alive.current) await load(false,true);
       setError(message);
     }
   }
 
   async function cancelCheckout() {
     if (!loaded || busy.current || !pending || submitting) return;
-    if (!window.confirm("Cancelar o checkout pendente? Você poderá escolher outro plano em seguida.")) return;
-    busy.current=true; setSubmitting(true); setError("");
+    busy.current=true;
+    const accepted=await confirmAction({title:"Cancelar checkout?",description:"Cancelar o checkout pendente? Você poderá escolher outro plano em seguida.",type:"danger",confirmText:"Confirmar cancelamento"});
+    if (!accepted || !alive.current) { busy.current=false; return; }
+    onMutationStart?.(); setSubmitting(true); setOperation("cancel"); setError(""); setLoaded(false);
     try {
       const response = await apiFetch("/billing/pending-checkout/cancel", {method: "POST"});
       if (!response.ok) throw new Error(await getApiErrorMessage(response, "Não foi possível cancelar checkout no Asaas"));
       setPlanId(""); setMethod("");
-      await load(false,true);
+      if (alive.current) await load(false,true);
     } catch(e) {
-      setError(e instanceof Error ? e.message : "Erro ao cancelar checkout");
-    } finally { setSubmitting(false); busy.current=false; }
+      const message=e instanceof Error ? e.message : "Erro ao cancelar checkout";
+      if (alive.current) await load(false,true);
+      setError(message);
+    } finally { setSubmitting(false); setOperation(null); busy.current=false; }
   }
 
   async function cancelPixCheckout() {
     if (!loaded || busy.current || submitting || subscription?.status !== "PENDING" || !pix?.can_cancel) return;
-    if (!window.confirm("Cancelar esta contratação PIX? A cobrança será cancelada e você poderá escolher um novo plano ou meio de pagamento.")) return;
     const paymentId=pix.payment_id;
-    busy.current=true; setSubmitting(true); setError(""); setLoaded(false); setPix(null);
+    busy.current=true;
+    const accepted=await confirmAction({title:"Cancelar contratação PIX?",description:"A cobrança pendente será cancelada e você poderá escolher um novo plano ou meio de pagamento.",type:"danger",confirmText:"Confirmar cancelamento"});
+    if (!accepted || !alive.current) { busy.current=false; return; }
+    onMutationStart?.(); setSubmitting(true); setOperation("cancel"); setError(""); setLoaded(false); setPix(null);
     let failure="";
     try {
       const response=await apiFetch("/billing/pix/cancel", {method:"POST",body:JSON.stringify({payment_id:paymentId})});
@@ -178,20 +207,20 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
     } catch(e) {
       failure=e instanceof Error ? e.message : "Falha ao cancelar o PIX";
     } finally {
-      await load(false,true);
+      if (alive.current) await load(false,true);
       if(failure) setError(failure + ". Confira a situação antes de iniciar outro pagamento.");
-      setSubmitting(false); busy.current=false;
+      setSubmitting(false); setOperation(null); busy.current=false;
     }
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-label="Contratação da assinatura">
-      <h2 className="text-lg font-semibold">{subscription ? "Sua assinatura" : "Contratar assinatura"}</h2>
-      {loading ? <p className="mt-3 text-sm text-muted-foreground">Consultando assinatura e checkout...</p>
+    <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-label="Contratação da assinatura" aria-busy={checking || submitting || loading}>
+      <h2 className="text-lg font-semibold">{operation ? "Pagamento" : loading ? "Sua assinatura" : subscription ? "Sua assinatura" : "Contratar assinatura"}</h2>
+      {operation ? <div className="mt-4"><LoadingState title={operation==="pix"?"Gerando seu PIX...":operation==="card"?"Preparando checkout...":"Confirmando cancelamento..."} description={operation==="pix"?"Aguarde a preparação do QR Code. Não gere outro PIX.":operation==="card"?"Aguarde o redirecionamento para o Asaas.":"Aguarde a confirmação do Asaas antes de iniciar outro pagamento."} /></div> : loading ? <div className="mt-4">{cachedSubscription && <p className="mb-3 text-sm">Última consulta: <strong>{cachedSubscription.plan_name || "Serviu"}</strong>. Atualizando...</p>}<SkeletonLines label="Consultando assinatura e checkout" /></div>
          : !loaded && !subscription && !pending ? <p className="mt-3 text-sm text-muted-foreground">Atualize para conferir sua situação antes de contratar.</p>
         : subscription ? <div className="mt-3 space-y-3 text-sm">
           <p>Assinatura cadastrada: <strong>{subscription.plan_name || "Serviu"}</strong> ({subscription.status}).</p>
-          <AlterarPagamento key={subscription.id} subscriptionId={subscription.id} onChanged={()=>void load(true)} onAvailability={setPaymentPanelEnabled} onInvoiceSwitch={setInvoiceSwitch} />
+          <AlterarPagamento key={subscription.id} subscriptionId={subscription.id} onChanged={()=>{onFinancialChange?.();void load(true);}} onAvailability={setPaymentPanelEnabled} onInvoiceSwitch={setInvoiceSwitch} onMutating={onMutationStart} />
           {availability.enabled && availability.is_pix && !invoiceSwitch ? <div className="rounded-xl border border-border p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold">PIX mensal</h3>
@@ -206,16 +235,16 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
               <p>Valor: <strong>{currency(pix.amount)}</strong> · Vencimento: {formatDue(pix.due_date)}</p>
               {pix.status === "PAID" || pix.status === "AWAITING_CONFIRMATION" ? <p role="status">Pagamento identificado. Aguarde a atualização da assinatura e do acesso pelo Serviu.</p>
                 : pix.status === "REVIEW" ? <p role="status">Cobrança em revisão. Não efetue outro pagamento. {pix.can_cancel ? "Você pode concluir o cancelamento da contratação." : "Atualize ou consulte o suporte."}</p>
-                : pix.qr_code && ["PENDING","OVERDUE"].includes(pix.status) ? <div className="space-y-3">
+                : loaded && !checking && pix.qr_code && ["PENDING","OVERDUE"].includes(pix.status) ? <div className="space-y-3">
                   <p>{pix.status === "OVERDUE" ? "Mensalidade vencida" : "Aguardando pagamento"}. Abra seu aplicativo bancário para pagar.</p>
                   {/^[A-Za-z0-9+/=\s]+$/.test(pix.qr_code.encoded_image) && <Image unoptimized src={`data:image/png;base64,${pix.qr_code.encoded_image}`} alt="QR Code PIX da cobrança atual" width={224} height={224} className="mx-auto rounded-lg bg-white p-2" />}
                   <label className="block font-medium" htmlFor="pix-copia-cola">PIX copia e cola</label>
                   <textarea id="pix-copia-cola" readOnly rows={3} value={pix.qr_code.payload} onFocus={e=>e.currentTarget.select()} className="w-full rounded-lg border border-border bg-background p-3 text-xs break-all" />
-                  <button type="button" onClick={()=>void copyPix()} className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground">{copied ? "Código copiado" : "Copiar código PIX"}</button>
+                  <button type="button" disabled={!loaded || checking || submitting} onClick={()=>void copyPix()} className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground">{copied ? "Código copiado" : "Copiar código PIX"}</button>
                   {pix.qr_code.expiration_date && <p className="text-xs text-muted-foreground">Validade informada pelo Asaas: {pix.qr_code.expiration_date}</p>}
                   <p className="text-xs text-muted-foreground">A confirmação é automática. Não é necessário gerar outro PIX.</p>
                 </div> : <p>QR Code indisponível. Atualize a cobrança.</p>}
-            </> : <p className="text-muted-foreground">{checking ? "Consultando cobrança atual..." : availability.has_current_payment ? "Não foi possível apresentar a cobrança atual. Atualize ou consulte o suporte." : subscription.status === "ACTIVE" ? "Nenhuma cobrança PIX da competência atual disponível no momento. As mensalidades são programadas para emissão dez dias antes do vencimento." : "Cobrança ainda indisponível. Atualize ou fale com o suporte."}</p>}
+            </> : checking && availability.has_current_payment ? <LoadingState title="Atualizando cobrança PIX..." description="Consultando o QR Code e a situação do pagamento." /> : <p className="text-muted-foreground">{checking ? "Atualizando cobrança atual..." : availability.has_current_payment ? "Não foi possível apresentar a cobrança atual. Atualize ou consulte o suporte." : subscription.status === "ACTIVE" ? "Nenhuma cobrança PIX da competência atual disponível no momento. As mensalidades são programadas para emissão dez dias antes do vencimento." : "Cobrança ainda indisponível. Atualize ou fale com o suporte."}</p>}
           </div> : !paymentPanelEnabled && <p className="text-muted-foreground">Para alterar uma assinatura já contratada, use o suporte. Cancelar checkout é diferente de cancelar assinatura.</p>}
         </div>
         : pending ? <div className="mt-4 space-y-3 text-sm">
@@ -271,7 +300,7 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange 
             )}
           </>}
         </div>}
-      {error && <p role="alert" className="mt-3 text-sm text-red-600">{error} <button type="button" className="underline" onClick={() => void load()}>Atualizar</button></p>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-600">{error} <button type="button" className="underline" disabled={checking || submitting} onClick={() => void load()}>Atualizar</button></p>}
     </section>
   );
 }
