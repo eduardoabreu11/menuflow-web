@@ -132,7 +132,7 @@ export default function NewRestaurantPage() {
 
   if (authLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <main className="sv-panel sv-auth">
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
           Verificando sua sessão...
@@ -142,25 +142,25 @@ export default function NewRestaurantPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-10 sm:px-6">
+    <main className="sv-panel px-4 py-10 sm:px-6">
       <section className="mx-auto w-full max-w-2xl">
         <div className="mb-8">
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
             <Building2 className="h-6 w-6" />
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="sv-page-title">
             Criar restaurante
           </h1>
 
-          <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
+          <p className="sv-page-description">
             Cadastre seu restaurante para começar a montar seu cardápio digital.
           </p>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="space-y-6 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-7"
+          className="space-y-6 sv-surface sv-card"
         >
           <div>
             <Label htmlFor="restaurant-name">
@@ -178,7 +178,7 @@ export default function NewRestaurantPage() {
               }}
               placeholder="Ex: Pizzaria do João"
               disabled={loading}
-              className="mt-2 h-11 rounded-xl"
+              className="mt-2"
             />
           </div>
 
@@ -195,7 +195,7 @@ export default function NewRestaurantPage() {
               }
               placeholder="pizzaria-do-joao"
               disabled={loading}
-              className="mt-2 h-11 rounded-xl"
+              className="mt-2"
             />
 
             <p className="mt-2 text-xs text-muted-foreground">
@@ -231,7 +231,7 @@ export default function NewRestaurantPage() {
               variant="outline"
               onClick={() => router.back()}
               disabled={loading}
-              className="h-11 rounded-xl px-5"
+              className="px-5"
             >
               Voltar
             </Button>
@@ -239,7 +239,7 @@ export default function NewRestaurantPage() {
             <Button
               type="submit"
               disabled={loading || sessionExpired}
-              className="h-11 rounded-xl px-5"
+              className="px-5"
             >
               {loading ? (
                 <>

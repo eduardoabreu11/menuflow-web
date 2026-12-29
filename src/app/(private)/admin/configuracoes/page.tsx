@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -19,7 +19,10 @@ import {
   User,
 } from "lucide-react";
 
+import { MobileSections, useAdminSections } from "../_components/adminSections";
+import { settingsSection, settingsSections } from "../cardapio/sections";
 import AdminSidebar from "../_components/adminSidebar";
+import PageHeader from "@/components/PageHeader";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
@@ -60,6 +63,17 @@ const INITIAL_FEEDBACK: FeedbackState = {
 };
 
 export default function SettingsPage() {
+  return (
+    <Suspense fallback={<main className="sv-panel"><section className="sv-page">
+      <PageHeader title="Configurações" description="Carregando sua conta..." />
+    </section></main>}>
+      <AccountSettings />
+    </Suspense>
+  );
+}
+
+function AccountSettings() {
+  const navigation = useAdminSections("/admin/configuracoes", settingsSection);
   const router = useRouter();
 
   const { user, signOut, refreshUser } = useAuth();
@@ -585,46 +599,33 @@ export default function SettingsPage() {
           : "";
 
   return (
-    <main className="min-h-screen bg-slate-50/70">
-      <AdminSidebar />
+    <main className="sv-panel">
+      <AdminSidebar menuNavigation={navigation} />
 
-      <section className="min-w-0 min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:py-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="sv-page">
+        <div className="sv-content">
           {/* CABEÇALHO */}
-          <div className="mb-6 sm:mb-8">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
-              <Shield className="h-3.5 w-3.5" />
-              Conta e segurança
-            </div>
+          <PageHeader
+            title="Configurações"
+            description="Gerencie seus dados, e-mail, senha e acesso ao painel."
+          />
 
-            <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl xl:text-4xl">
-              Configurações
-            </h1>
-
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
-              Gerencie seus dados pessoais, endereço de e-mail,
-              senha e acesso ao painel.
-            </p>
-          </div>
-
-          <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-            {/* =================================================
-                COLUNA ESQUERDA
-            ================================================= */}
-            <div className="min-w-0 space-y-6">
+          <MobileSections label="Seção de configurações" items={settingsSections} navigation={navigation} />
+          <div className="mx-auto w-full max-w-3xl">
+            <div hidden={navigation.section !== "dados"} className="min-w-0 space-y-6">
               {/* DADOS DA CONTA */}
-              <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm sm:rounded-3xl">
-                <div className="border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
+              <div className="sv-surface overflow-hidden">
+                <div className="border-b border-border px-4 py-4 sm:px-6 sm:py-5">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                       <User className="h-5 w-5" />
                     </div>
 
                     <div>
-                      <h2 className="font-semibold text-slate-950">
+                      <h2 className="sv-section-title">
                         Dados da conta
                       </h2>
-                      <p className="mt-0.5 text-sm text-slate-500">
+                      <p className="mt-0.5 text-sm text-muted-foreground">
                         Informações principais do seu usuário.
                       </p>
                     </div>
@@ -636,7 +637,7 @@ export default function SettingsPage() {
                   <div>
                     <Label
                       htmlFor="account-name"
-                      className="text-sm font-medium text-slate-700"
+                      className="text-sm font-medium text-foreground"
                     >
                       Nome
                     </Label>
@@ -649,7 +650,7 @@ export default function SettingsPage() {
                       }
                       placeholder="Digite seu nome"
                       disabled={accountLoading}
-                      className="mt-2 h-11 rounded-xl border-slate-200 bg-white"
+                      className="mt-2"
                     />
 
                     <div className="mt-3 flex justify-stretch sm:justify-end">
@@ -660,7 +661,7 @@ export default function SettingsPage() {
                           !accountChanged ||
                           normalizedName.length < 3
                         }
-                        className="h-10 w-full rounded-xl px-5 sm:w-auto"
+                        className="w-full sm:w-auto"
                       >
                         <Save className="h-4 w-4" />
                         {accountLoading
@@ -671,24 +672,24 @@ export default function SettingsPage() {
                   </div>
 
                   {/* E-MAIL ATUAL */}
-                  <div className="border-t border-slate-100 pt-6">
+                  <div className="border-t border-border pt-6">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                       <div className="min-w-0 flex-1">
                         <Label
                           htmlFor="current-email"
-                          className="text-sm font-medium text-slate-700"
+                          className="text-sm font-medium text-foreground"
                         >
                           E-mail atual
                         </Label>
 
                         <div className="relative mt-2">
-                          <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                           <Input
                             id="current-email"
                             value={user?.email ?? ""}
                             disabled
-                            className="h-11 rounded-xl border-slate-200 bg-slate-50 pl-10 text-slate-600 disabled:cursor-not-allowed disabled:opacity-100"
+                            className="bg-muted pl-10 text-muted-foreground disabled:cursor-not-allowed disabled:opacity-100"
                           />
                         </div>
                       </div>
@@ -719,16 +720,16 @@ export default function SettingsPage() {
                   {!user?.email_verified && (
                     <div className="rounded-2xl border border-amber-200/70 bg-amber-50/60 p-4 sm:p-5">
                       <div className="flex items-start gap-3">
-                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-amber-600 shadow-sm">
+                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card text-amber-600 shadow-sm">
                           <Mail className="h-4 w-4" />
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-semibold text-slate-900">
+                          <h3 className="font-semibold text-foreground">
                             Verifique seu e-mail
                           </h3>
 
-                          <p className="mt-1 text-sm leading-6 text-slate-600">
+                          <p className="mt-1 text-sm leading-6 text-muted-foreground">
                             Enviaremos um código de 6 números para o seu
                             endereço atual.
                           </p>
@@ -743,7 +744,7 @@ export default function SettingsPage() {
                               disabled={
                                 emailVerificationLoading
                               }
-                              className="mt-4 h-10 w-full rounded-xl border-amber-200 bg-white hover:bg-amber-50 sm:w-auto"
+                              className="mt-4 h-10 w-full rounded-xl border-amber-200 bg-card hover:bg-amber-50 sm:w-auto"
                             >
                               <Send className="h-4 w-4" />
                               {emailVerificationLoading
@@ -755,7 +756,7 @@ export default function SettingsPage() {
                               <div>
                                 <Label
                                   htmlFor="verification-code"
-                                  className="text-sm text-slate-700"
+                                  className="text-sm text-foreground"
                                 >
                                   Código de verificação
                                 </Label>
@@ -775,11 +776,11 @@ export default function SettingsPage() {
                                   inputMode="numeric"
                                   maxLength={6}
                                   placeholder="000000"
-                                  className="mt-2 h-11 w-full rounded-xl border-slate-200 bg-white text-center text-lg tracking-[0.35em] sm:max-w-[220px]"
+                                  className="mt-2 w-full border-border bg-card text-center text-lg tracking-[0.35em] sm:max-w-[220px]"
                                 />
                               </div>
 
-                              <div className="flex flex-col gap-2 sm:flex-row">
+                              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                                 <Button
                                   type="button"
                                   onClick={
@@ -820,18 +821,18 @@ export default function SettingsPage() {
                   )}
 
                   {/* ALTERAR E-MAIL */}
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+                  <div className="rounded-2xl border border-border bg-muted/50 p-4 sm:p-5">
                     <div className="flex items-start gap-3">
-                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-primary shadow-sm">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-sm">
                         <Mail className="h-4 w-4" />
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-semibold text-slate-900">
+                        <h3 className="font-semibold text-foreground">
                           Alterar e-mail
                         </h3>
 
-                        <p className="mt-1 text-sm leading-6 text-slate-500">
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">
                           O novo endereço só será salvo depois da confirmação
                           do código enviado para ele.
                         </p>
@@ -840,7 +841,7 @@ export default function SettingsPage() {
                           <div>
                             <Label
                               htmlFor="new-email"
-                              className="text-sm text-slate-700"
+                              className="text-sm text-foreground"
                             >
                               Novo e-mail
                             </Label>
@@ -859,14 +860,14 @@ export default function SettingsPage() {
                                 emailChangeLoading ||
                                 emailChangeRequested
                               }
-                              className="mt-2 h-11 rounded-xl border-slate-200 bg-white"
+                              className="mt-2"
                             />
                           </div>
 
                           <div>
                             <Label
                               htmlFor="email-password"
-                              className="text-sm text-slate-700"
+                              className="text-sm text-foreground"
                             >
                               Senha atual
                             </Label>
@@ -892,7 +893,7 @@ export default function SettingsPage() {
                                   emailChangeLoading ||
                                   emailChangeRequested
                                 }
-                                className="h-11 rounded-xl border-slate-200 bg-white pr-11"
+                                className="pr-11"
                               />
 
                               <button
@@ -903,7 +904,7 @@ export default function SettingsPage() {
                                       !current,
                                   )
                                 }
-                                className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                                className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
                                 aria-label={
                                   showEmailChangePassword
                                     ? "Ocultar senha"
@@ -931,7 +932,7 @@ export default function SettingsPage() {
                                 !newEmail.trim() ||
                                 !emailChangePassword
                               }
-                              className="h-10 w-full rounded-xl border-primary/20 bg-white text-primary hover:bg-primary/5 hover:text-primary sm:w-auto"
+                              className="h-10 w-full rounded-xl border-primary/20 bg-card text-primary hover:bg-primary/5 hover:text-primary sm:w-auto"
                             >
                               <Send className="h-4 w-4" />
                               {emailChangeLoading
@@ -943,7 +944,7 @@ export default function SettingsPage() {
                               <div>
                                 <Label
                                   htmlFor="email-change-code"
-                                  className="text-sm text-slate-700"
+                                  className="text-sm text-foreground"
                                 >
                                   Código enviado para o novo e-mail
                                 </Label>
@@ -963,7 +964,7 @@ export default function SettingsPage() {
                                   inputMode="numeric"
                                   maxLength={6}
                                   placeholder="000000"
-                                  className="mt-2 h-11 w-full rounded-xl border-slate-200 bg-white text-center text-lg tracking-[0.35em] sm:max-w-[220px]"
+                                  className="mt-2 w-full border-border bg-card text-center text-lg tracking-[0.35em] sm:max-w-[220px]"
                                 />
                               </div>
 
@@ -1012,7 +1013,7 @@ export default function SettingsPage() {
                                   disabled={
                                     emailChangeLoading
                                   }
-                                  className="h-10 w-full rounded-xl text-slate-500 sm:w-auto"
+                                  className="h-10 w-full rounded-xl text-muted-foreground sm:w-auto"
                                 >
                                   Cancelar alteração
                                 </Button>
@@ -1025,18 +1026,18 @@ export default function SettingsPage() {
                   </div>
 
                   {/* RESUMO DA CONTA */}
-                  <div className="grid gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                  <div className="grid gap-3 border-t border-border pt-6 sm:grid-cols-2">
+                    <div className="rounded-2xl border border-border bg-card p-4">
+                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         Tipo de usuário
                       </p>
-                      <p className="mt-1.5 font-medium text-slate-800">
+                      <p className="mt-1.5 font-medium text-foreground">
                         {roleLabel}
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                    <div className="rounded-2xl border border-border bg-card p-4">
+                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         Status da conta
                       </p>
 
@@ -1045,10 +1046,10 @@ export default function SettingsPage() {
                           className={`h-2 w-2 rounded-full ${
                             user?.is_active
                               ? "bg-emerald-500"
-                              : "bg-red-500"
+                              : "bg-sv-danger-soft0"
                           }`}
                         />
-                        <p className="font-medium text-slate-800">
+                        <p className="font-medium text-foreground">
                           {user?.is_active
                             ? "Ativa"
                             : "Inativa"}
@@ -1060,23 +1061,20 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* =================================================
-                COLUNA DIREITA
-            ================================================= */}
-            <div className="min-w-0 space-y-6">
+            <div hidden={navigation.section !== "seguranca"} className="min-w-0 space-y-6">
               {/* SEGURANÇA */}
-              <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm sm:rounded-3xl">
-                <div className="border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
+              <div className="sv-surface overflow-hidden">
+                <div className="border-b border-border px-4 py-4 sm:px-6 sm:py-5">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                       <Shield className="h-5 w-5" />
                     </div>
 
                     <div>
-                      <h2 className="font-semibold text-slate-950">
+                      <h2 className="sv-section-title">
                         Segurança
                       </h2>
-                      <p className="mt-0.5 text-sm text-slate-500">
+                      <p className="mt-0.5 text-sm text-muted-foreground">
                         Atualize sua senha de acesso.
                       </p>
                     </div>
@@ -1088,7 +1086,7 @@ export default function SettingsPage() {
                   <div>
                     <Label
                       htmlFor="current-password"
-                      className="text-sm font-medium text-slate-700"
+                      className="text-sm font-medium text-foreground"
                     >
                       Senha atual
                     </Label>
@@ -1113,7 +1111,7 @@ export default function SettingsPage() {
                         disabled={
                           passwordLoading
                         }
-                        className="h-11 rounded-xl border-slate-200 pr-11"
+                        className="pr-11"
                       />
 
                       <button
@@ -1124,7 +1122,7 @@ export default function SettingsPage() {
                               !current,
                           )
                         }
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
                         aria-label={
                           showCurrentPassword
                             ? "Ocultar senha"
@@ -1144,7 +1142,7 @@ export default function SettingsPage() {
                   <div>
                     <Label
                       htmlFor="new-password"
-                      className="text-sm font-medium text-slate-700"
+                      className="text-sm font-medium text-foreground"
                     >
                       Nova senha
                     </Label>
@@ -1169,7 +1167,7 @@ export default function SettingsPage() {
                         disabled={
                           passwordLoading
                         }
-                        className="h-11 rounded-xl border-slate-200 pr-11"
+                        className="pr-11"
                       />
 
                       <button
@@ -1180,7 +1178,7 @@ export default function SettingsPage() {
                               !current,
                           )
                         }
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
                         aria-label={
                           showNewPassword
                             ? "Ocultar senha"
@@ -1200,7 +1198,7 @@ export default function SettingsPage() {
                   <div>
                     <Label
                       htmlFor="confirm-password"
-                      className="text-sm font-medium text-slate-700"
+                      className="text-sm font-medium text-foreground"
                     >
                       Confirmar nova senha
                     </Label>
@@ -1225,7 +1223,7 @@ export default function SettingsPage() {
                         disabled={
                           passwordLoading
                         }
-                        className="h-11 rounded-xl border-slate-200 pr-11"
+                        className="pr-11"
                       />
 
                       <button
@@ -1236,7 +1234,7 @@ export default function SettingsPage() {
                               !current,
                           )
                         }
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
                         aria-label={
                           showConfirmPassword
                             ? "Ocultar senha"
@@ -1263,7 +1261,7 @@ export default function SettingsPage() {
                       newPassword.length < 6 ||
                       !confirmNewPassword
                     }
-                    className="h-11 w-full rounded-xl"
+                    className="w-full"
                   >
                     <KeyRound className="h-4 w-4" />
 
@@ -1273,18 +1271,18 @@ export default function SettingsPage() {
                   </Button>
 
                   {/* ESQUECI A SENHA */}
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="rounded-2xl border border-border bg-muted p-4">
                     <div className="flex items-start gap-3">
-                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-primary shadow-sm">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-sm">
                         <KeyRound className="h-4 w-4" />
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium text-slate-800">
+                        <p className="font-medium text-foreground">
                           Esqueceu sua senha?
                         </p>
 
-                        <p className="mt-1 text-sm leading-6 text-slate-500">
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">
                           Você também pode redefinir sua senha recebendo
                           um código no e-mail.
                         </p>
@@ -1308,19 +1306,19 @@ export default function SettingsPage() {
               </div>
 
               {/* SESSÃO */}
-              <div className="min-w-0 overflow-hidden rounded-2xl border border-red-200/70 bg-white shadow-sm sm:rounded-3xl">
+              <div className="sv-surface overflow-hidden border-sv-danger-border">
                 <div className="p-4 sm:p-6">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sv-danger-soft text-sv-danger-text">
                       <LogOut className="h-5 w-5" />
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <h2 className="font-semibold text-slate-950">
+                      <h2 className="sv-section-title">
                         Encerrar sessão
                       </h2>
 
-                      <p className="mt-1 text-sm leading-6 text-slate-500">
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
                         Você precisará entrar novamente para acessar o painel.
                       </p>
 

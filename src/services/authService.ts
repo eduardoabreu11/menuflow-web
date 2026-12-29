@@ -44,6 +44,13 @@ let currentUser: AuthUser | null = null;
    LOGIN
 ========================================================= */
 
+export class LoginError extends Error {
+  constructor(message: string, readonly kind: "credentials" | "limit" | "denied" | "unavailable") {
+    super(message);
+    this.name = "LoginError";
+  }
+}
+
 export async function login(
   data: LoginData,
 ): Promise<LoginResponse> {
@@ -53,25 +60,23 @@ export async function login(
   });
 
   if (!response.ok) {
-    let errorMessage =
-      "Erro ao fazer login";
-
     if (response.status === 401) {
-      errorMessage =
-        "E-mail ou senha inválidos";
+      const data = await response.json().catch(() => null);
+      if (data?.message === "Usuário inativo") {
+        throw new LoginError("Sua conta está inativa. Fale com o suporte para recuperar o acesso.", "denied");
+      }
+      throw new LoginError("E-mail ou senha incorretos. Confira os dados e tente novamente.", "credentials");
     }
-
     if (response.status === 429) {
-      errorMessage =
-        "Muitas tentativas de login. Tente novamente em 15 minutos.";
+      throw new LoginError("Muitas tentativas de acesso. Aguarde alguns minutos antes de tentar novamente.", "limit");
     }
-
-    throw new Error(
-      await getApiErrorMessage(
-        response,
-        errorMessage,
-      ),
-    );
+    if (response.status === 403) {
+      throw new LoginError("Sua conta não tem permissão para entrar. Fale com o suporte.", "denied");
+    }
+    if (response.status >= 500) {
+      throw new LoginError("O Serviu está indisponível no momento. Tente novamente em instantes.", "unavailable");
+    }
+    throw new LoginError("Confira o e-mail e a senha e tente novamente.", "denied");
   }
 
   const result: LoginResponse =
@@ -88,12 +93,14 @@ export async function login(
 ========================================================= */
 
 export async function getMe(): Promise<AuthUser> {
+  const before = currentUser;
   const response = await apiFetch("/me", {
     method: "GET",
+    cache: "no-store",
   });
 
   if (!response.ok) {
-    currentUser = null;
+    if (response.status === 401 && before === currentUser) currentUser = null;
 
     throw new Error(
       await getApiErrorMessage(
@@ -106,7 +113,7 @@ export async function getMe(): Promise<AuthUser> {
   const user: AuthUser =
     await response.json();
 
-  currentUser = user;
+  if (before === currentUser) currentUser = user;
 
   return user;
 }

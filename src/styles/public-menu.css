@@ -1,0 +1,204 @@
+/* Escopo do cardápio e dos seus portais; a prévia usa os mesmos cartões. */
+.sv-menu-layout, .sv-menu-detail, .sv-menu-drawer, .sv-menu-preview {
+  font-family: var(--font-geist-sans, system-ui), sans-serif;
+  color: #18271f;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  --sv-menu-line: #e1e7e2;
+  --sv-menu-ink: #14623d;
+}
+.sv-menu-layout {
+  width: 100%; margin: 0 auto; min-height: 100dvh;
+  display: flex; flex-direction: column; --sv-pad: clamp(1rem, 3vw, 2rem);
+  background: white;
+}
+.sv-menu-layout > :not(.sv-menu-list) { flex-shrink: 0; }
+.sv-menu-layout > :is(.sv-menu-info, .sv-menu-tools, .sv-menu-list) {
+  width: 100%; max-width: 74rem; margin-inline: auto;
+}
+.sv-menu-loading, .sv-menu-empty {
+  display: grid; place-content: center; text-align: center; padding: 2rem 1rem; color: #536159;
+}
+.sv-menu-loading { min-height: 100dvh; gap: 1rem; }
+.sv-menu-loading button { color: #14623d; font-weight: 650; min-height: 44px; }
+/* A capa ocupa a largura disponível. O recorte é centralizado, sem deformar a arte. */
+.sv-menu-banner {
+  position: relative; isolation: isolate; aspect-ratio: 8 / 3; width: 100%; overflow: hidden;
+  background: white;
+}
+.sv-menu-banner img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center;
+  background: white;
+}
+.sv-menu-banner button, .sv-menu-position {
+  position: absolute; display: grid; place-items: center; border-radius: 99px;
+  color: white; background: rgb(15 24 18 / 64%);
+}
+.sv-menu-banner button { top: 50%; transform: translateY(-50%); left: .75rem; width: 44px; height: 44px; }
+.sv-menu-banner button + button { left: auto; right: .75rem; }
+.sv-menu-position { bottom: .65rem; right: .85rem; font-size: .75rem; padding: .2rem .6rem; }
+.sv-menu-info { background: white; padding: 1.25rem var(--sv-pad) 1.65rem; }
+.sv-menu-banner + .sv-menu-info { padding-top: 0; }
+.sv-menu-identity { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.sv-menu-logo {
+  display: grid; place-items: center; width: 4.75rem; height: 4.75rem; overflow: hidden;
+  border-radius: 1.25rem; background: #ebf4ee; color: #14623d; border: 3px solid white;
+  box-shadow: 0 2px 8px #153e231a;
+}
+.sv-menu-logo img, .sv-menu-photo img { width: 100%; height: 100%; object-fit: cover; }
+.sv-menu-identity .sv-menu-logo { position: relative; flex: none; }
+.sv-menu-banner + .sv-menu-info .sv-menu-logo { margin-top: -2.2rem; }
+.sv-menu-identity .sv-menu-icon { margin-top: .65rem; }
+@media (min-width: 768px) {
+  .sv-menu-banner { aspect-ratio: 4 / 1; max-height: 30rem; }
+  .sv-menu-identity .sv-menu-logo { width: 5.5rem; height: 5.5rem; }
+  .sv-menu-banner + .sv-menu-info .sv-menu-logo { margin-top: -2.6rem; }
+}
+.sv-menu-info h1, .sv-menu-preview h3 {
+  margin-top: .85rem; font-size: clamp(1.45rem, 4vw, 1.9rem); line-height: 1.2; font-weight: 750; letter-spacing: -.025em;
+}
+.sv-menu-info p, .sv-menu-preview p { margin-top: .4rem; font-size: .9375rem; white-space: pre-line; }
+.sv-menu-meta { display: flex; flex-wrap: wrap; gap: .55rem 1.2rem; color: #596168; font-size: .875rem; }
+.sv-menu-meta:not(:empty) { margin-top: .85rem; }
+.sv-menu-meta span, .sv-menu-drawer p { display: flex; align-items: flex-start; gap: .5rem; white-space: pre-line; }
+.sv-menu-meta svg, .sv-menu-drawer p svg { flex-shrink: 0; margin-top: .16rem; color: currentColor; }
+.sv-menu-icon {
+  width: 44px; height: 44px; flex-shrink: 0; border: 1px solid #dce5de; border-radius: 50%;
+  display: grid; place-items: center; background: white; color: #1c392a;
+}
+.sv-menu-layout button, .sv-menu-detail button, .sv-menu-drawer button { cursor: pointer; touch-action: manipulation; }
+.sv-menu-layout :focus-visible, .sv-menu-detail :focus-visible, .sv-menu-drawer :focus-visible {
+  outline: 3px solid #14783f; outline-offset: 2px;
+}
+.sv-menu-tools {
+  position: sticky; z-index: 12; top: 0; background: white; padding: .65rem var(--sv-pad);
+  box-shadow: 0 2px 7px #183a2209; border-bottom: 1px solid var(--sv-menu-line);
+}
+.sv-menu-search, .sv-menu-search label { display: flex; gap: .65rem; align-items: center; }
+.sv-menu-search label {
+  flex: 1; min-width: 0; border-radius: .85rem; background: #f1f4f2; padding: 0 .8rem; color: #536159;
+}
+.sv-menu-search label:focus-within { box-shadow: inset 0 0 0 2px #14783f; }
+.sv-menu-search input { flex: 1; min-width: 0; height: 44px; outline: none; background: transparent; font-size: 1rem; color: #18271f; }
+.sv-menu-search input:focus-visible { outline: none; }
+.sv-menu-search input::-webkit-search-cancel-button { display: none; }
+.sv-menu-search label button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -.75rem; }
+.sv-menu-tabs {
+  display: flex; gap: .5rem; overflow-x: auto; overscroll-behavior-x: contain;
+  margin: .55rem -.25rem -.2rem; padding: .25rem; scrollbar-width: thin;
+}
+.sv-menu-tabs button, .sv-menu-preview .sv-menu-tabs > span {
+  background: white; display: block; flex: 0 0 auto; max-width: 90%; padding: .6rem .95rem; min-height: 44px; font-size: .90625rem;
+  font-weight: 600; border-radius: 1.5rem; border: 1px solid var(--sv-menu-line);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: border-color .15s ease;
+}
+.sv-menu-tabs button[aria-current="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.sv-menu-list {
+  flex: 1 0 auto; background: #f5f7f5; padding: 0 var(--sv-pad) max(2rem, env(safe-area-inset-bottom));
+}
+.sv-public-menu [id^="categoria-"].sv-menu-section { scroll-margin-top: 8.6rem; padding-top: 1.5rem; }
+.sv-menu-section h2, .sv-menu-preview h4 {
+  font-size: 1.25rem; font-weight: 720; line-height: 1.3; letter-spacing: -.018em; margin-bottom: .8rem;
+}
+.sv-menu-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: .85rem; }
+@media (min-width: 42rem) { .sv-menu-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (min-width: 66rem) { .sv-menu-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+.sv-menu-product {
+  width: 100%; min-width: 0; text-align: left; display: flex; gap: .875rem; align-items: center;
+  padding: .875rem; background: white; border: 1px solid var(--sv-menu-line); border-radius: 1.125rem;
+  box-shadow: 0 2px 5px #193b2305; transition: border-color .18s, box-shadow .18s;
+}
+@media (hover:hover) { button.sv-menu-product:hover { border-color: #a3bbaa; box-shadow: 0 4px 14px #183a2210; } }
+.sv-menu-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; align-self: stretch; }
+.sv-menu-copy strong { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.018em; line-height: 1.3; }
+.sv-menu-copy strong, .sv-menu-description {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.sv-menu-description { font-size: .875rem; margin-top: .32rem; line-height: 1.42; }
+.sv-menu-copy b, .sv-menu-detail b { display: block; font-size: 1.125rem; font-weight: 740; font-variant-numeric: tabular-nums; }
+.sv-menu-copy b { margin-top: auto; padding-top: .5rem; }
+.sv-menu-photo, .sv-menu-large-photo {
+  display: grid; place-items: center; background: #f0f4f1; color: #738579; overflow: hidden; position: relative;
+}
+.sv-menu-photo { flex: none; width: clamp(4.5rem, 25vw, 6.8rem); aspect-ratio: 1; border-radius: .85rem; }
+.sv-menu-photo img { position: absolute; inset: 0; }
+.sv-menu-play { position: absolute; bottom: .4rem; right: .4rem; padding: 5px; width: 28px; height: 28px; border-radius: 50%; background: #172a1ed9; color: #fff; }
+.sv-menu-preview { background: #fff; padding: 1rem; border: 1px solid var(--sv-menu-line); border-radius: 1rem; }
+.sv-menu-preview.sv-menu-context { overflow: hidden; padding: 0; --sv-pad: 1rem; }
+.sv-menu-preview .sv-menu-info { padding-bottom: 1.35rem; }
+.sv-menu-preview .sv-menu-info h3 { margin-top: .85rem; }
+.sv-menu-preview .sv-menu-tools { position: static; box-shadow: none; }
+.sv-menu-preview .sv-menu-tabs { overflow: hidden; }
+.sv-menu-preview .sv-menu-search label { min-height: 44px; font-size: .95rem; }
+.sv-menu-preview .sv-menu-list { padding-block: 1rem; }
+.sv-menu-preview .sv-menu-list h4 { margin-bottom: .75rem; }
+.sv-menu-preview .sv-menu-product { color: #18271f; }
+.sv-menu-preview h4 { margin: 0; }
+.sv-menu-preview h3 { margin-top: 0; }
+@media (max-width: 767px) {
+  .sv-menu-list { background: #f6f7f8; }
+  .sv-menu-info h1, .sv-menu-preview h3 { font-size: 1.55rem; }
+  .sv-menu-info p, .sv-menu-preview p { font-size: .9375rem; }
+  .sv-menu-meta { font-size: .875rem; gap: .45rem .95rem; }
+  .sv-menu-meta span { max-width: 100%; }
+  .sv-menu-product { padding: .8rem; gap: .75rem; }
+  .sv-menu-photo { width: clamp(4.5rem, 26vw, 6.5rem); }
+  .sv-menu-copy strong { font-size: 1.0625rem; }
+  .sv-menu-copy b { font-size: 1.0625rem; }
+  .sv-menu-section h2, .sv-menu-preview h4 { font-size: 1.2rem; }
+  .sv-menu-tabs button[aria-current="true"] { border-color: #b3c7ba; box-shadow: inset 0 0 0 1px #b3c7ba; }
+}
+@media (max-width: 359px) {
+  .sv-menu-preview { padding: .65rem; }
+  .sv-menu-preview .sv-menu-product { padding: .6rem; gap: .5rem; }
+  .sv-menu-preview .sv-menu-photo { width: 3.75rem; }
+}
+.sv-menu-overlay { position: fixed; inset: 0; z-index: 70; background: rgb(15 25 19 / 48%); }
+.sv-menu-drawer, .sv-menu-detail {
+  position: fixed; z-index: 71; background: white; overflow-y: auto; overscroll-behavior: contain;
+  box-shadow: 0 12px 48px #091c1633;
+}
+.sv-menu-drawer {
+  inset: 0 auto 0 0; width: min(88vw, 22rem); padding: max(1.5rem, env(safe-area-inset-top)) 1.4rem max(1.5rem, env(safe-area-inset-bottom));
+}
+.sv-menu-close { position: absolute; right: 1rem; top: 1rem; z-index: 1; }
+.sv-menu-drawer h2, .sv-menu-detail h2 { font-size: 1.4rem; line-height: 1.25; letter-spacing: -.025em; font-weight: 720; }
+.sv-menu-drawer h2 { margin-top: .9rem; }
+.sv-menu-drawer h3 { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--sv-menu-line); font-weight: 650; }
+.sv-menu-drawer p { margin-top: 1rem; font-size: .9375rem; color: #526159; }
+.sv-menu-drawer .sv-menu-contacts p, .sv-menu-drawer .sv-menu-contacts a { color: inherit; }
+.sv-menu-drawer a { text-decoration: underline; text-underline-offset: .2em; color: #14623d; }
+.sv-menu-detail {
+  top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(92vw, 31rem); max-height: 88vh;
+  max-height: 88dvh; border-radius: 1.35rem;
+}
+.sv-menu-large-photo { min-height: 7rem; }
+.sv-menu-large-photo img { width: 100%; max-height: 36dvh; object-fit: contain; }
+.sv-menu-detail-body { padding: 1.4rem; }
+.sv-menu-close + .sv-menu-detail-body { padding-top: 4.75rem; }
+.sv-menu-detail-body p { white-space: pre-line; margin-top: .65rem; }
+.sv-menu-detail b { margin-top: .85rem; font-size: 1.25rem; }
+.sv-menu-detail video { margin-top: 1rem; width: 100%; max-height: 48dvh; background: black; border-radius: .85rem; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sv-menu-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sv-menu-slide { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  @keyframes sv-menu-pop {
+    from { opacity: 0; transform: translate(-50%,calc(-50% + 12px)) scale(.98); }
+    to { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  }
+  @keyframes sv-menu-rise { from { opacity: .45; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes sv-menu-fade-out { to { opacity: 0; } }
+  @keyframes sv-menu-slide-out { to { transform: translateX(-100%); } }
+  @keyframes sv-menu-pop-out { to { opacity: 0; transform: translate(-50%,calc(-50% + 12px)) scale(.98); } }
+  .sv-menu-overlay[data-state="open"] { animation: sv-menu-fade .2s ease-out; }
+  .sv-menu-overlay[data-state="closed"] { animation: sv-menu-fade-out .16s ease-in both; }
+  .sv-menu-drawer[data-state="open"] { animation: sv-menu-slide .26s cubic-bezier(.2,.8,.2,1); }
+  .sv-menu-drawer[data-state="closed"] { animation: sv-menu-slide-out .19s ease-in both; }
+  .sv-menu-detail[data-state="open"] { animation: sv-menu-pop .22s ease-out; }
+  .sv-menu-detail[data-state="closed"] { animation: sv-menu-pop-out .16s ease-in both; }
+  .sv-menu-enter { animation: sv-menu-rise .28s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.sv-public-menu) { scroll-behavior: auto !important; }
+  .sv-menu-layout *, .sv-menu-drawer, .sv-menu-detail, .sv-menu-overlay { animation: none !important; transition: none !important; }
+}

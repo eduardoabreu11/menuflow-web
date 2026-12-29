@@ -21,7 +21,7 @@ export default function CategoryTable({
 }: CategoryTableProps) {
   if (loading) {
     return (
-      <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center shadow-sm">
+      <div className="sv-surface px-6 py-12 text-center">
         <p className="text-sm text-muted-foreground">
           Carregando categorias...
         </p>
@@ -31,7 +31,7 @@ export default function CategoryTable({
 
   if (categories.length === 0) {
     return (
-      <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center shadow-sm">
+      <div className="sv-surface px-6 py-12 text-center">
         <p className="text-sm text-muted-foreground">
           Nenhuma categoria cadastrada.
         </p>
@@ -40,9 +40,9 @@ export default function CategoryTable({
   }
 
   return (
-    <>
+    <div className="sv-list">
       {/* MOBILE */}
-      <div className="space-y-3 md:hidden">
+      <div className="sv-list-cards space-y-3">
         {categories.map((category) => {
           const isActive = category.is_active;
           const productsCount = category.products_count ?? 0;
@@ -52,7 +52,7 @@ export default function CategoryTable({
           return (
             <article
               key={category.id}
-              className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+              className="overflow-hidden sv-surface"
             >
               <div className="p-4">
                 <div className="flex min-w-0 items-start gap-3">
@@ -63,7 +63,7 @@ export default function CategoryTable({
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <h3 className="min-w-0 break-words text-[15px] font-semibold leading-5 text-card-foreground">
                         {category.name}
                       </h3>
@@ -80,7 +80,7 @@ export default function CategoryTable({
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
                   <div className="flex items-center gap-2">
                     <Switch
                       checked={isActive}
@@ -109,7 +109,7 @@ export default function CategoryTable({
                       onClick={() => onEdit(category)}
                       aria-label="Editar categoria"
                       title="Editar categoria"
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
                     >
                       <Edit size={16} />
                     </button>
@@ -119,7 +119,7 @@ export default function CategoryTable({
                       onClick={() => onDelete(category)}
                       aria-label="Excluir categoria"
                       title="Excluir categoria"
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500 transition hover:bg-red-500/20"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500 transition hover:bg-red-500/20"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -132,7 +132,7 @@ export default function CategoryTable({
       </div>
 
       {/* DESKTOP / TABLET */}
-      <div className="hidden overflow-hidden rounded-2xl border border-border bg-card shadow-sm md:block">
+      <div className="sv-list-table overflow-hidden sv-surface">
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse">
             <thead>
@@ -216,7 +216,7 @@ export default function CategoryTable({
                           onClick={() => onEdit(category)}
                           aria-label="Editar categoria"
                           title="Editar categoria"
-                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                          className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
                         >
                           <Edit size={16} />
                         </button>
@@ -226,7 +226,7 @@ export default function CategoryTable({
                           onClick={() => onDelete(category)}
                           aria-label="Excluir categoria"
                           title="Excluir categoria"
-                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500 transition hover:bg-red-500/20"
+                          className="flex h-11 w-11 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500 transition hover:bg-red-500/20"
                         >
                           <Trash2 size={16} />
                         </button>
@@ -239,6 +239,6 @@ export default function CategoryTable({
           </table>
         </div>
       </div>
-    </>
+    </div>
   );
 }

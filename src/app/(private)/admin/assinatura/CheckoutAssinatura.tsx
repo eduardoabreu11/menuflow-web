@@ -141,7 +141,7 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange,
     } catch(e) { failure=e instanceof Error ? e.message : "Falha ao iniciar PIX"; }
     finally {
       if (alive.current) await load(false,true);
-      if (failure) setError(failure + ". Confira a situação antes de iniciar outro pagamento.");
+      if (failure) setError(failure.replace(/[.]+$/, "") + ". Confira a situação antes de iniciar outro pagamento.");
       setSubmitting(false); setOperation(null); busy.current=false;
     }
   }
@@ -160,7 +160,7 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange,
       const response = await apiFetch("/billing/checkout", {
         method: "POST", body: JSON.stringify({ restaurant_id: restaurantId, plan_id: planId }),
       });
-      if (!response.ok) throw new Error(await getApiErrorMessage(response, "Não foi possível iniciar pagamento"));
+      if (!response.ok) throw new Error(await getApiErrorMessage(response, "Não foi possível iniciar o pagamento"));
       const data = await response.json() as {checkout_url?: string};
       if (!data.checkout_url) throw new Error("Asaas não retornou link de pagamento");
       if (alive.current) openAsaasCheckout(data.checkout_url);
@@ -175,16 +175,16 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange,
   async function cancelCheckout() {
     if (!loaded || busy.current || !pending || submitting) return;
     busy.current=true;
-    const accepted=await confirmAction({title:"Cancelar checkout?",description:"Cancelar o checkout pendente? Você poderá escolher outro plano em seguida.",type:"danger",confirmText:"Confirmar cancelamento"});
+    const accepted=await confirmAction({title:"Cancelar pagamento pendente?",description:"Você poderá escolher outro plano depois do cancelamento. Essa ação não cancela uma assinatura ativa.",type:"danger",confirmText:"Cancelar pagamento"});
     if (!accepted || !alive.current) { busy.current=false; return; }
     onMutationStart?.(); setSubmitting(true); setOperation("cancel"); setError(""); setLoaded(false);
     try {
       const response = await apiFetch("/billing/pending-checkout/cancel", {method: "POST"});
-      if (!response.ok) throw new Error(await getApiErrorMessage(response, "Não foi possível cancelar checkout no Asaas"));
+      if (!response.ok) throw new Error(await getApiErrorMessage(response, "Não foi possível cancelar o pagamento no Asaas"));
       setPlanId(""); setMethod("");
       if (alive.current) await load(false,true);
     } catch(e) {
-      const message=e instanceof Error ? e.message : "Erro ao cancelar checkout";
+      const message=e instanceof Error ? e.message : "Não foi possível cancelar o pagamento";
       if (alive.current) await load(false,true);
       setError(message);
     } finally { setSubmitting(false); setOperation(null); busy.current=false; }
@@ -194,7 +194,7 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange,
     if (!loaded || busy.current || submitting || subscription?.status !== "PENDING" || !pix?.can_cancel) return;
     const paymentId=pix.payment_id;
     busy.current=true;
-    const accepted=await confirmAction({title:"Cancelar contratação PIX?",description:"A cobrança pendente será cancelada e você poderá escolher um novo plano ou meio de pagamento.",type:"danger",confirmText:"Confirmar cancelamento"});
+    const accepted=await confirmAction({title:"Cancelar contratação por Pix?",description:"Se você já pagou, volte e atualize a situação do pagamento. Se ainda não pagou, cancele a cobrança para escolher outro plano ou forma de pagamento.",type:"danger",confirmText:"Cancelar contratação"});
     if (!accepted || !alive.current) { busy.current=false; return; }
     onMutationStart?.(); setSubmitting(true); setOperation("cancel"); setError(""); setLoaded(false); setPix(null);
     let failure="";
@@ -208,14 +208,14 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange,
       failure=e instanceof Error ? e.message : "Falha ao cancelar o PIX";
     } finally {
       if (alive.current) await load(false,true);
-      if(failure) setError(failure + ". Confira a situação antes de iniciar outro pagamento.");
+      if(failure) setError(failure.replace(/[.]+$/, "") + ". Confira a situação antes de iniciar outro pagamento.");
       setSubmitting(false); setOperation(null); busy.current=false;
     }
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-label="Contratação da assinatura" aria-busy={checking || submitting || loading}>
-      <h2 className="text-lg font-semibold">{operation ? "Pagamento" : loading ? "Sua assinatura" : subscription ? "Sua assinatura" : "Contratar assinatura"}</h2>
+    <section className="mt-6 sv-surface sv-card" aria-label="Contratação da assinatura" aria-busy={checking || submitting || loading}>
+      <h2 className="sv-section-title">{operation ? "Pagamento" : loading ? "Sua assinatura" : subscription ? "Sua assinatura" : "Contratar assinatura"}</h2>
       {operation ? <div className="mt-4"><LoadingState title={operation==="pix"?"Gerando seu PIX...":operation==="card"?"Preparando checkout...":"Confirmando cancelamento..."} description={operation==="pix"?"Aguarde a preparação do QR Code. Não gere outro PIX.":operation==="card"?"Aguarde o redirecionamento para o Asaas.":"Aguarde a confirmação do Asaas antes de iniciar outro pagamento."} /></div> : loading ? <div className="mt-4">{cachedSubscription && <p className="mb-3 text-sm">Última consulta: <strong>{cachedSubscription.plan_name || "Serviu"}</strong>. Atualizando...</p>}<SkeletonLines label="Consultando assinatura e checkout" /></div>
          : !loaded && !subscription && !pending ? <p className="mt-3 text-sm text-muted-foreground">Atualize para conferir sua situação antes de contratar.</p>
         : subscription ? <div className="mt-3 space-y-3 text-sm">
@@ -245,10 +245,10 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange,
                   <p className="text-xs text-muted-foreground">A confirmação é automática. Não é necessário gerar outro PIX.</p>
                 </div> : <p>QR Code indisponível. Atualize a cobrança.</p>}
             </> : checking && availability.has_current_payment ? <LoadingState title="Atualizando cobrança PIX..." description="Consultando o QR Code e a situação do pagamento." /> : <p className="text-muted-foreground">{checking ? "Atualizando cobrança atual..." : availability.has_current_payment ? "Não foi possível apresentar a cobrança atual. Atualize ou consulte o suporte." : subscription.status === "ACTIVE" ? "Nenhuma cobrança PIX da competência atual disponível no momento. As mensalidades são programadas para emissão dez dias antes do vencimento." : "Cobrança ainda indisponível. Atualize ou fale com o suporte."}</p>}
-          </div> : !paymentPanelEnabled && <p className="text-muted-foreground">Para alterar uma assinatura já contratada, use o suporte. Cancelar checkout é diferente de cancelar assinatura.</p>}
+          </div> : !paymentPanelEnabled && <p className="text-muted-foreground">Para alterar uma assinatura já contratada, use o suporte. Cancelar um pagamento pendente não cancela uma assinatura ativa.</p>}
         </div>
         : pending ? <div className="mt-4 space-y-3 text-sm">
-          <p>Você tem um <strong>checkout aguardando pagamento</strong>. Pode continuar ou cancelá-lo para escolher outro plano.</p>
+          <p>Você tem um <strong>pagamento pendente</strong>. Continue o pagamento ou cancele para escolher outro plano.</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" disabled={submitting || !loaded || checking} onClick={() => { try {openAsaasCheckout(pending.checkout_url);} catch(e) {setError(e instanceof Error ? e.message : "Link inválido");} }} className="rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground disabled:opacity-50">Continuar pagamento</button>
             <button type="button" disabled={submitting || !loaded || checking} onClick={() => void cancelCheckout()} className="rounded-lg border border-border px-5 py-3 font-semibold disabled:opacity-50">{submitting ? "Cancelando..." : "Cancelar checkout"}</button>
@@ -260,7 +260,7 @@ export default function CheckoutAssinatura({ restaurantId, onSubscriptionChange,
               {plans.map(p => (
                 <button key={p.id} type="button" role="radio" aria-checked={planId === p.id}
                   disabled={submitting || checking || !loaded} onClick={() => { if (p.id !== planId) { setPlanId(p.id); setMethod(""); } }}
-                  className={`flex h-full flex-col rounded-xl border p-5 text-left transition hover:border-primary ${planId === p.id ? "border-primary ring-2 ring-primary/20" : "border-border"}`}>
+                  className={`flex h-full min-w-0 flex-col rounded-xl border p-4 sm:p-5 text-left transition hover:border-primary ${planId === p.id ? "border-primary ring-2 ring-primary/20" : "border-border"}`}>
                   <span className="font-bold text-lg">{p.name}</span>
                   <span className="mt-2 text-2xl font-bold">{currency(p.monthly_price)}<span className="text-sm font-normal text-muted-foreground">/mês</span></span>
                   {p.description && <span className="mt-2 text-sm text-muted-foreground">{p.description}</span>}

@@ -2,6 +2,7 @@
 
 import { ReactNode, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { getUser } from "@/services/authService";
 
 import {
   clearSelectedRestaurant,
@@ -41,6 +42,7 @@ export default function AdminRestaurantGuard({
         }
 
         const restaurants = await getMyRestaurants();
+        if (!isMounted || !getUser()) return;
 
         if (restaurants.length === 0) {
           clearSelectedRestaurant();
@@ -79,6 +81,8 @@ export default function AdminRestaurantGuard({
         clearSelectedRestaurant();
         router.replace("/admin/restaurantes/selecionar");
       } catch (error) {
+        // Não disputar o redirecionamento do AuthGuard após um 401.
+        if (!isMounted || !getUser()) return;
         console.error(error);
         clearSelectedRestaurant();
         router.replace("/admin/restaurantes/selecionar");

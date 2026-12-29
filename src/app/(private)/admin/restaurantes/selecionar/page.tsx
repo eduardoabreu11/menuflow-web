@@ -114,7 +114,7 @@ export default function SelectRestaurantPage() {
 
   if (authLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <main className="sv-panel sv-auth">
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
           Verificando sua sessão...
@@ -124,7 +124,7 @@ export default function SelectRestaurantPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-10 sm:px-6">
+    <main className="sv-panel px-4 py-10 sm:px-6">
       <section className="mx-auto w-full max-w-4xl">
         <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -132,11 +132,11 @@ export default function SelectRestaurantPage() {
               <Building2 className="h-6 w-6" />
             </div>
 
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="sv-page-title">
               Escolha um restaurante
             </h1>
 
-            <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
+            <p className="sv-page-description">
               Selecione qual restaurante deseja gerenciar agora.
             </p>
           </div>
@@ -144,14 +144,14 @@ export default function SelectRestaurantPage() {
           <Button
             type="button"
             onClick={() => router.push("/admin/restaurantes/novo")}
-            className="h-11 rounded-xl px-5"
+            className="px-5"
           >
             <Plus className="h-4 w-4" />
             Inserir restaurante
           </Button>
         </div>
 
-        <div className="rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6">
+        <div className="sv-surface sv-card">
           {loading && !sessionExpired ? (
             <div className="flex min-h-40 items-center justify-center">
               <div className="flex items-center gap-3 text-sm text-muted-foreground">

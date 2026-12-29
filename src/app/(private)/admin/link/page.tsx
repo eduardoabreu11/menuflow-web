@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import AdminSidebar from "../_components/adminSidebar";
+import PageHeader from "@/components/PageHeader";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -306,18 +307,12 @@ export default function LinkPage() {
 
   if (!restaurant) {
     return (
-      <main className="min-h-screen bg-background">
+      <main className="sv-panel">
         <AdminSidebar />
 
-        <section className="min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
-          <div className="mx-auto w-full max-w-[1600px]">
-            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-              Link & QR Code
-            </h1>
-
-            <p className="mt-2 text-sm text-muted-foreground sm:text-base">
-              Carregando restaurante...
-            </p>
+        <section className="sv-page">
+          <div className="sv-content">
+            <PageHeader title="Link & QR Code" description="Carregando restaurante..." />
           </div>
         </section>
       </main>
@@ -325,25 +320,20 @@ export default function LinkPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background">
+    <main className="sv-panel">
       <AdminSidebar />
 
-      <section className="min-w-0 min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
-        <div className="mx-auto w-full max-w-[1600px]">
+      <section className="sv-page">
+        <div className="sv-content">
           {/* CABEÇALHO */}
-          <div className="mb-6 sm:mb-8">
-            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-              Link & QR Code
-            </h1>
-
-            <p className="mt-2 text-sm text-muted-foreground sm:text-base">
-              Compartilhe seu cardápio com seus clientes.
-            </p>
-          </div>
+          <PageHeader
+            title="Link & QR Code"
+            description="Compartilhe seu cardápio com seus clientes."
+          />
 
           {/* BLOQUEIO */}
           {restaurant.status === "BLOCKED" && (
-            <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium leading-6 text-red-700 sm:mb-6 sm:p-5">
+            <div className="sv-notice-danger">
               Este restaurante está bloqueado. O link ainda pode ser visualizado
               aqui, mas o restaurante não poderá fazer alterações no cardápio.
             </div>
@@ -352,8 +342,8 @@ export default function LinkPage() {
           {/* CONTEÚDO PRINCIPAL */}
           <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2 xl:gap-6">
             {/* LINK */}
-            <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
-              <h2 className="mb-2 text-lg font-semibold text-card-foreground sm:text-xl">
+            <div className="min-w-0 sv-surface sv-card">
+              <h2 className="mb-2 sv-section-title">
                 Link do cardápio
               </h2>
 
@@ -406,7 +396,7 @@ export default function LinkPage() {
                     className={`mt-3 rounded-xl border px-3 py-2 text-xs leading-5 ${
                       slugFeedback.type === "success"
                         ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : "border-red-200 bg-red-50 text-red-700"
+                        : "border-sv-danger-border bg-sv-danger-soft text-sv-danger-text"
                     }`}
                   >
                     {slugFeedback.message}
@@ -462,8 +452,8 @@ export default function LinkPage() {
             </div>
 
             {/* QR CODE */}
-            <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
-              <h2 className="mb-2 text-lg font-semibold text-card-foreground sm:text-xl">
+            <div className="min-w-0 sv-surface sv-card">
+              <h2 className="mb-2 sv-section-title">
                 QR Code
               </h2>
 

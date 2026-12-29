@@ -1,5 +1,9 @@
 "use client";
 
+import { MasterDialog } from "../../_components/MasterDialog";
+
+import { useFeedback } from "@/context/FeedbackContext";
+
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
@@ -16,22 +20,18 @@ import {
   UserRound,
 } from "lucide-react";
 
-import ConfirmDialog from "@/components/ConfirmDialog";
+import { MasterConfirmation } from "../../_components/MasterConfirmation";
 
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
+  DialogBody,
+
   DialogFooter,
 } from "@/components/ui/dialog";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-import { MasterSidebar } from "../../_components/masterSidebar";
-import { MasterTopbar } from "../../_components/masterTopbar";
 
 import {
   activateUser,
@@ -62,6 +62,7 @@ function getRoleStyle(role: UserRole) {
 }
 
 export default function MasterUserDetailsPage() {
+  const feedback = useFeedback();
   const router = useRouter();
   const params = useParams<{ id: string }>();
 
@@ -99,12 +100,7 @@ export default function MasterUserDetailsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao carregar usuário");
+      feedback.reportError(error, "carregar o usuário");
     } finally {
       setLoading(false);
     }
@@ -153,12 +149,12 @@ export default function MasterUserDetailsPage() {
     if (!user) return;
 
     if (!editName.trim()) {
-      alert("Informe o nome do usuário");
+      feedback.warning("Confira os dados", "Informe o nome do usuário.");
       return;
     }
 
     if (!editEmail.trim()) {
-      alert("Informe o e-mail do usuário");
+      feedback.warning("Confira os dados", "Informe o e-mail do usuário.");
       return;
     }
 
@@ -177,12 +173,7 @@ export default function MasterUserDetailsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao atualizar usuário");
+      feedback.reportError(error, "atualizar o usuário");
     } finally {
       setEditLoading(false);
     }
@@ -201,12 +192,7 @@ export default function MasterUserDetailsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao ativar usuário");
+      feedback.reportError(error, "ativar o usuário");
     } finally {
       setActionLoading(false);
     }
@@ -225,12 +211,7 @@ export default function MasterUserDetailsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao desativar usuário");
+      feedback.reportError(error, "desativar o usuário");
     } finally {
       setActionLoading(false);
     }
@@ -250,12 +231,7 @@ export default function MasterUserDetailsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao excluir usuário");
+      feedback.reportError(error, "excluir o usuário");
     } finally {
       setActionLoading(false);
     }
@@ -263,344 +239,324 @@ export default function MasterUserDetailsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
-        <MasterSidebar />
+      <>
 
-        <div className="ml-64">
-          <MasterTopbar />
 
-          <main className="p-8">
-            <h1 className="text-3xl font-bold text-foreground">Usuário</h1>
+        <h1 className="sv-page-title">Usuário</h1>
 
-            <p className="mt-2 text-muted-foreground">
-              Carregando detalhes do usuário...
-            </p>
-          </main>
-        </div>
-      </div>
+        <p className="mt-2 text-muted-foreground">
+          Carregando detalhes do usuário...
+        </p>
+      </>
     );
   }
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
-        <MasterSidebar />
+      <>
 
-        <div className="ml-64">
-          <MasterTopbar />
 
-          <main className="p-8">
-            <h1 className="text-3xl font-bold text-foreground">
-              Usuário não encontrado
-            </h1>
+        <h1 className="sv-page-title">
+          Usuário não encontrado
+        </h1>
 
-            <p className="mt-2 text-muted-foreground">
-              Não foi possível carregar este usuário.
-            </p>
+        <p className="mt-2 text-muted-foreground">
+          Não foi possível carregar este usuário.
+        </p>
 
-            <button
-              type="button"
-              onClick={() => router.push("/master/usuarios")}
-              className="mt-6 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-            >
-              Voltar para usuários
-            </button>
-          </main>
-        </div>
-      </div>
+        <button
+          type="button"
+          onClick={() => router.push("/master/usuarios")}
+          className="mt-6 sv-action"
+        >
+          Voltar para usuários
+        </button>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <MasterSidebar />
+    <>
+      <div className="sv-page-header">
+        <div>
+          <button
+            type="button"
+            onClick={() => router.push("/master/usuarios")}
+            className="mb-3 text-sm font-medium text-primary hover:underline"
+          >
+            ← Voltar para usuários
+          </button>
 
-      <div className="ml-64">
-        <MasterTopbar />
+          <h1 className="sv-page-title">
+            {user.name}
+          </h1>
 
-        <main className="p-8">
-          <div className="mb-8 flex items-center justify-between">
-            <div>
-              <button
-                type="button"
-                onClick={() => router.push("/master/usuarios")}
-                className="mb-3 text-sm font-medium text-primary hover:underline"
-              >
-                ← Voltar para usuários
-              </button>
+          <p className="sv-page-description">
+            Informações completas do usuário.
+          </p>
+        </div>
 
-              <h1 className="text-3xl font-bold text-foreground">
-                {user.name}
-              </h1>
+        <div className="sv-page-actions">
+          <button
+            type="button"
+            onClick={handleOpenEditDialog}
+            className="sv-action sv-action-outline"
+          >
+            <Pencil size={17} />
+            Editar
+          </button>
 
-              <p className="mt-1 text-muted-foreground">
-                Informações completas do usuário.
-              </p>
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={handleOpenEditDialog}
-                className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
-              >
-                <Pencil size={17} />
-                Editar
-              </button>
-
-              {user.is_active ? (
-                <button
-                  type="button"
-                  onClick={() => setDisableDialogOpen(true)}
-                  className="flex items-center gap-2 rounded-lg border border-red-200 bg-background px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-                >
-                  <Lock size={17} />
-                  Desativar
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setActivateDialogOpen(true)}
-                  className="flex items-center gap-2 rounded-lg border border-green-200 bg-background px-4 py-2 text-sm font-medium text-green-600 hover:bg-green-50"
-                >
-                  <Unlock size={17} />
-                  Ativar
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setDeleteDialogOpen(true)}
-                className="flex items-center gap-2 rounded-lg border border-red-200 bg-background px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-              >
-                <Trash2 size={17} />
-                Excluir
-              </button>
-            </div>
-          </div>
-
-          {!user.is_active && (
-            <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
-              Este usuário está inativo e não pode acessar o sistema.
-            </div>
+          {user.is_active ? (
+            <button
+              type="button"
+              onClick={() => setDisableDialogOpen(true)}
+              className="sv-action sv-action-outline sv-master-destructive"
+            >
+              <Lock size={17} />
+              Desativar
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setActivateDialogOpen(true)}
+              className="sv-action sv-action-outline"
+            >
+              <Unlock size={17} />
+              Ativar
+            </button>
           )}
 
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-xl border border-border bg-card p-5">
-              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <UserRound size={20} />
-              </div>
-
-              <p className="text-sm text-muted-foreground">Status</p>
-
-              <h3
-                className={`mt-2 text-xl font-bold ${
-                  user.is_active ? "text-green-600" : "text-red-600"
-                }`}
-              >
-                {user.is_active ? "Ativo" : "Inativo"}
-              </h3>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-5">
-              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Shield size={20} />
-              </div>
-
-              <p className="text-sm text-muted-foreground">Função</p>
-
-              <h3 className={`mt-2 text-xl font-bold ${getRoleStyle(user.role)}`}>
-                {getRoleLabel(user.role)}
-              </h3>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-5">
-              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Store size={20} />
-              </div>
-
-              <p className="text-sm text-muted-foreground">Restaurantes</p>
-
-              <h3 className="mt-2 text-xl font-bold text-foreground">
-                {userRestaurants.length}
-              </h3>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-5">
-              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Calendar size={20} />
-              </div>
-
-              <p className="text-sm text-muted-foreground">Cadastro</p>
-
-              <h3 className="mt-2 text-xl font-bold text-foreground">
-                {formatDate(user.created_at)}
-              </h3>
-            </div>
-          </div>
-
-          <div className="mt-8 grid gap-6 xl:grid-cols-[1fr_380px]">
-            <div className="space-y-6">
-              <div className="rounded-xl border border-border bg-card p-6">
-                <h2 className="mb-5 text-lg font-semibold text-foreground">
-                  Dados do Usuário
-                </h2>
-
-                <div className="grid gap-5 md:grid-cols-2">
-                  <InfoItem label="Nome" value={user.name} />
-                  <InfoItem label="E-mail" value={user.email} />
-                  <InfoItem label="Função" value={getRoleLabel(user.role)} />
-                  <InfoItem
-                    label="Status"
-                    value={user.is_active ? "Ativo" : "Inativo"}
-                  />
-                  <InfoItem
-                    label="Criado em"
-                    value={formatDate(user.created_at)}
-                  />
-                  <InfoItem
-                    label="Atualizado em"
-                    value={formatDate(user.updated_at)}
-                  />
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-border bg-card p-6">
-                <h2 className="mb-5 text-lg font-semibold text-foreground">
-                  Restaurantes vinculados
-                </h2>
-
-                {userRestaurants.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center">
-                    <Store className="mx-auto mb-2 text-muted-foreground" />
-
-                    <p className="text-sm text-muted-foreground">
-                      Este usuário não possui restaurante vinculado.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="overflow-hidden rounded-lg border border-border">
-                    <table className="w-full text-left text-sm">
-                      <thead className="bg-muted/40 text-muted-foreground">
-                        <tr>
-                          <th className="px-4 py-3 font-medium">
-                            Restaurante
-                          </th>
-                          <th className="px-4 py-3 font-medium">Slug</th>
-                          <th className="px-4 py-3 font-medium">Status</th>
-                          <th className="px-4 py-3 text-right font-medium">
-                            Ações
-                          </th>
-                        </tr>
-                      </thead>
-
-                      <tbody className="divide-y divide-border">
-                        {userRestaurants.map((restaurant) => (
-                          <tr key={restaurant.id}>
-                            <td className="px-4 py-4 font-medium text-foreground">
-                              {restaurant.name}
-                            </td>
-
-                            <td className="px-4 py-4 text-muted-foreground">
-                              {restaurant.slug}
-                            </td>
-
-                            <td className="px-4 py-4">
-                              <span
-                                className={`rounded-full px-3 py-1 text-xs font-medium ${
-                                  restaurant.status === "ACTIVE"
-                                    ? "bg-green-100 text-green-700"
-                                    : restaurant.status === "BLOCKED"
-                                      ? "bg-red-100 text-red-700"
-                                      : "bg-zinc-100 text-zinc-700"
-                                }`}
-                              >
-                                {restaurant.status === "ACTIVE"
-                                  ? "Ativo"
-                                  : restaurant.status === "BLOCKED"
-                                    ? "Bloqueado"
-                                    : "Inativo"}
-                              </span>
-                            </td>
-
-                            <td className="px-4 py-4 text-right">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  router.push(
-                                    `/master/restaurantes/${restaurant.id}`,
-                                  )
-                                }
-                                className="rounded-lg border border-border p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                                title="Ver restaurante"
-                              >
-                                <Eye size={16} />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-6">
-              <div className="rounded-xl border border-border bg-card p-6">
-                <h2 className="mb-5 text-lg font-semibold text-foreground">
-                  Contato
-                </h2>
-
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                    <UserRound size={17} className="text-primary" />
-                    {user.name}
-                  </div>
-
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                    <Mail size={17} className="text-primary" />
-                    {user.email}
-                  </div>
-
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                    <Shield size={17} className="text-primary" />
-                    {getRoleLabel(user.role)}
-                  </div>
-
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                    <Store size={17} className="text-primary" />
-                    {userRestaurants.length} restaurante(s)
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-border bg-card p-6">
-                <h2 className="mb-5 text-lg font-semibold text-foreground">
-                  Observações
-                </h2>
-
-                <p className="text-sm text-muted-foreground">
-                  Usuários do tipo dono podem ter restaurantes vinculados.
-                  Usuários Master administram a plataforma.
-                </p>
-              </div>
-            </div>
-          </div>
-        </main>
+          <button
+            type="button"
+            onClick={() => setDeleteDialogOpen(true)}
+            className="sv-action sv-action-outline sv-master-destructive"
+          >
+            <Trash2 size={17} />
+            Excluir
+          </button>
+        </div>
       </div>
 
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar usuário</DialogTitle>
-          </DialogHeader>
+      {!user.is_active && (
+        <div className="sv-notice-danger" role="status">
+          Este usuário está inativo e não pode acessar o sistema.
+        </div>
+      )}
 
-          <div className="space-y-4">
+      <div className="sv-master-metrics grid gap-3 sm:gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <div className="sv-surface sv-master-summary">
+          <div className="sv-master-summary-icon">
+            <UserRound size={20} />
+          </div>
+
+          <p className="text-sm text-muted-foreground">Status</p>
+
+          <h3
+            className={`mt-2 sv-section-title ${
+              user.is_active ? "text-primary" : "text-sv-danger-text"
+            }`}
+          >
+            {user.is_active ? "Ativo" : "Inativo"}
+          </h3>
+        </div>
+
+        <div className="sv-surface sv-master-summary">
+          <div className="sv-master-summary-icon">
+            <Shield size={20} />
+          </div>
+
+          <p className="text-sm text-muted-foreground">Função</p>
+
+          <h3 className={`mt-2 sv-section-title ${getRoleStyle(user.role)}`}>
+            {getRoleLabel(user.role)}
+          </h3>
+        </div>
+
+        <div className="sv-surface sv-master-summary">
+          <div className="sv-master-summary-icon">
+            <Store size={20} />
+          </div>
+
+          <p className="text-sm text-muted-foreground">Restaurantes</p>
+
+          <h3 className="mt-2 sv-section-title">
+            {userRestaurants.length}
+          </h3>
+        </div>
+
+        <div className="sv-surface sv-master-summary">
+          <div className="sv-master-summary-icon">
+            <Calendar size={20} />
+          </div>
+
+          <p className="text-sm text-muted-foreground">Cadastro</p>
+
+          <h3 className="mt-2 sv-section-title">
+            {formatDate(user.created_at)}
+          </h3>
+        </div>
+      </div>
+
+      <div className="mt-8 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-6">
+          <div className="sv-surface sv-card">
+            <h2 className="mb-5 sv-section-title">
+              Dados do usuário
+            </h2>
+
+            <div className="grid gap-5 md:grid-cols-2">
+              <InfoItem label="Nome" value={user.name} />
+              <InfoItem label="E-mail" value={user.email} />
+              <InfoItem label="Função" value={getRoleLabel(user.role)} />
+              <InfoItem
+                label="Status"
+                value={user.is_active ? "Ativo" : "Inativo"}
+              />
+              <InfoItem
+                label="Criado em"
+                value={formatDate(user.created_at)}
+              />
+              <InfoItem
+                label="Atualizado em"
+                value={formatDate(user.updated_at)}
+              />
+            </div>
+          </div>
+
+          <div className="sv-surface sv-card">
+            <h2 className="mb-5 sv-section-title">
+              Restaurantes vinculados
+            </h2>
+
+            {userRestaurants.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center">
+                <Store className="mx-auto mb-2 text-muted-foreground" />
+
+                <p className="text-sm text-muted-foreground">
+                  Este usuário não possui restaurante vinculado.
+                </p>
+              </div>
+            ) : (
+              <div className="sv-master-table-scroll rounded-lg border border-border" role="region" aria-label="Restaurantes do usuário" tabIndex={0}>
+                <table role="table" className="sv-records w-full text-left text-sm" data-columns="4">
+                  <thead role="rowgroup" className="bg-muted/40 text-muted-foreground">
+                    <tr role="row">
+                      <th role="columnheader" scope="col" className="px-4 py-3 font-medium">
+                        Restaurante
+                      </th>
+                      <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Nome do link</th>
+                      <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Status</th>
+                      <th role="columnheader" scope="col" className="px-4 py-3 text-right font-medium">
+                        Ações
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody role="rowgroup" className="divide-y divide-border">
+                    {userRestaurants.map((restaurant) => (
+                      <tr role="row" key={restaurant.id}>
+                        <td role="cell" data-label="Restaurante" className="px-4 py-4 font-medium text-foreground">
+                          {restaurant.name}
+                        </td>
+
+                        <td role="cell" data-label="Nome do link" data-wide className="px-4 py-4 text-muted-foreground">
+                          {restaurant.slug}
+                        </td>
+
+                        <td role="cell" data-label="Status" className="px-4 py-4">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-medium ${
+                              restaurant.status === "ACTIVE"
+                                ? "sv-master-tone-ok"
+                                : restaurant.status === "BLOCKED"
+                                  ? "sv-master-tone-danger"
+                                  : "sv-master-tone-neutral"
+                            }`}
+                          >
+                            {restaurant.status === "ACTIVE"
+                              ? "Ativo"
+                              : restaurant.status === "BLOCKED"
+                                ? "Bloqueado"
+                                : "Inativo"}
+                          </span>
+                        </td>
+
+                        <td role="cell" data-label="Ações" data-actions className="px-4 py-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(
+                                `/master/restaurantes/${restaurant.id}`,
+                              )
+                            }
+                            className="sv-master-icon-action"
+                            aria-label="Ver restaurante" title="Ver restaurante"
+                          >
+                            <Eye size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          <div className="sv-surface sv-card">
+            <h2 className="mb-5 sv-section-title">
+              Contato
+            </h2>
+
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                <UserRound size={17} className="text-primary" />
+                {user.name}
+              </div>
+
+              <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                <Mail size={17} className="text-primary" />
+                {user.email}
+              </div>
+
+              <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                <Shield size={17} className="text-primary" />
+                {getRoleLabel(user.role)}
+              </div>
+
+              <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                <Store size={17} className="text-primary" />
+                {userRestaurants.length} restaurante(s)
+              </div>
+            </div>
+          </div>
+
+          <div className="sv-surface sv-card">
+            <h2 className="mb-5 sv-section-title">
+              Observações
+            </h2>
+
+            <p className="text-sm text-muted-foreground">
+              Usuários do tipo dono podem ter restaurantes vinculados.
+              Usuários Master administram a plataforma.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <Dialog open={editDialogOpen} onOpenChange={(next) => { if (!editLoading) setEditDialogOpen(next); }}>
+        <MasterDialog
+          title="Editar usuário"
+          description="Atualize os dados de cadastro do usuário."
+          busy={editLoading}
+        >
+          <DialogBody className="space-y-5">
             <div>
-              <Label>Nome</Label>
+              <Label htmlFor="master-usuarios-1">Nome</Label>
 
-              <Input
+              <Input id="master-usuarios-1"
                 value={editName}
                 onChange={(event) => setEditName(event.target.value)}
                 placeholder="Nome do usuário"
@@ -609,9 +565,9 @@ export default function MasterUserDetailsPage() {
             </div>
 
             <div>
-              <Label>E-mail</Label>
+              <Label htmlFor="master-usuarios-2">E-mail</Label>
 
-              <Input
+              <Input id="master-usuarios-2"
                 value={editEmail}
                 onChange={(event) => setEditEmail(event.target.value)}
                 placeholder="email@exemplo.com"
@@ -620,20 +576,20 @@ export default function MasterUserDetailsPage() {
             </div>
 
             <div>
-              <Label>Função</Label>
+              <Label htmlFor="master-usuarios-3">Função</Label>
 
-              <select
+              <select id="master-usuarios-3"
                 value={editRole}
                 onChange={(event) =>
                   setEditRole(event.target.value as EditableUserRole)
                 }
-                className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary"
+                className="mt-2 w-full"
               >
                 <option value="RESTAURANT_OWNER">Dono do restaurante</option>
                 <option value="MASTER">Master</option>
               </select>
             </div>
-          </div>
+          </DialogBody>
 
           <DialogFooter>
             <Button
@@ -648,42 +604,36 @@ export default function MasterUserDetailsPage() {
               {editLoading ? "Salvando..." : "Salvar alterações"}
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </MasterDialog>
       </Dialog>
 
-      <ConfirmDialog
+      <MasterConfirmation
+        action="activateUser"
+        target={user.name}
         open={activateDialogOpen}
         onOpenChange={setActivateDialogOpen}
-        title="Ativar usuário"
-        description={`Deseja ativar ${user.name} novamente? Ele poderá acessar o sistema.`}
-        type="success"
-        confirmText="Ativar"
         loading={actionLoading}
         onConfirm={handleActivateUser}
       />
 
-      <ConfirmDialog
+      <MasterConfirmation
+        action="disableUser"
+        target={user.name}
         open={disableDialogOpen}
         onOpenChange={setDisableDialogOpen}
-        title="Desativar usuário"
-        description={`Tem certeza que deseja desativar ${user.name}? Ele não poderá mais acessar o sistema.`}
-        type="danger"
-        confirmText="Desativar"
         loading={actionLoading}
         onConfirm={handleDisableUser}
       />
 
-      <ConfirmDialog
+      <MasterConfirmation
+        action="deleteUser"
+        target={user.name}
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
-        title="Excluir usuário"
-        description={`Tem certeza que deseja excluir ${user.name}? Essa ação não poderá ser desfeita.`}
-        type="danger"
-        confirmText="Excluir"
         loading={actionLoading}
         onConfirm={handleDeleteUser}
       />
-    </div>
+    </>
   );
 }
 

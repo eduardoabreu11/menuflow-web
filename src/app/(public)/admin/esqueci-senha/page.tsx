@@ -1,5 +1,7 @@
 "use client";
 
+import { useFeedback } from "@/context/FeedbackContext";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -26,6 +28,7 @@ import {
 type Step = "EMAIL" | "CODE";
 
 export default function ForgotPasswordPage() {
+  const feedback = useFeedback();
   const router = useRouter();
 
   const [step, setStep] =
@@ -76,7 +79,7 @@ export default function ForgotPasswordPage() {
         email.trim().toLowerCase();
 
       if (!normalizedEmail) {
-        alert("Informe seu e-mail");
+        feedback.warning("Confira os dados", "Informe seu e-mail.");
         return;
       }
 
@@ -94,18 +97,11 @@ export default function ForgotPasswordPage() {
       */
       setStep("CODE");
 
-      alert(result.message);
+      feedback.info("Confira seu e-mail", result.message);
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert(
-        "Erro ao solicitar recuperação de senha",
-      );
+      feedback.reportError(error, "solicitar a recuperação da senha");
     } finally {
       setRequestLoading(false);
     }
@@ -128,18 +124,11 @@ export default function ForgotPasswordPage() {
           normalizedEmail,
         );
 
-      alert(result.message);
+      feedback.info("Confira seu e-mail", result.message);
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert(
-        "Erro ao reenviar código",
-      );
+      feedback.reportError(error, "reenviar o código");
     } finally {
       setRequestLoading(false);
     }
@@ -163,16 +152,12 @@ export default function ForgotPasswordPage() {
           normalizedCode,
         )
       ) {
-        alert(
-          "Digite o código de 6 números",
-        );
+        feedback.warning("Confira os dados", "Digite o código de 6 dígitos.");
         return;
       }
 
       if (newPassword.length < 6) {
-        alert(
-          "A nova senha deve ter pelo menos 6 caracteres",
-        );
+        feedback.warning("Confira os dados", "A nova senha deve ter pelo menos 6 caracteres.");
         return;
       }
 
@@ -180,9 +165,7 @@ export default function ForgotPasswordPage() {
         newPassword !==
         confirmPassword
       ) {
-        alert(
-          "As senhas não coincidem",
-        );
+        feedback.warning("Confira os dados", "As senhas não coincidem. Digite a mesma senha nos dois campos.");
         return;
       }
 
@@ -203,7 +186,7 @@ export default function ForgotPasswordPage() {
             confirmPassword,
         });
 
-      alert(result.message);
+      feedback.success("Senha redefinida", "Entre com a nova senha.");
 
       /*
         Redireciona para o login
@@ -215,14 +198,7 @@ export default function ForgotPasswordPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert(
-        "Erro ao redefinir senha",
-      );
+      feedback.reportError(error, "redefinir a senha");
     } finally {
       setResetLoading(false);
     }
@@ -230,7 +206,7 @@ export default function ForgotPasswordPage() {
 
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
+    <main className="sv-panel sv-auth">
       <div className="w-full max-w-md">
 
         {/* VOLTAR */}
@@ -261,7 +237,7 @@ export default function ForgotPasswordPage() {
         </Button>
 
 
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+        <div className="sv-surface sv-card">
 
           {/* CABEÇALHO */}
 
@@ -270,11 +246,11 @@ export default function ForgotPasswordPage() {
               <KeyRound className="h-6 w-6 text-primary" />
             </div>
 
-            <h1 className="text-2xl font-bold text-card-foreground">
+            <h1 className="sv-page-title">
               Redefinir senha
             </h1>
 
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="sv-page-description">
               {step === "EMAIL"
                 ? "Informe o e-mail da sua conta para receber um código de recuperação."
                 : "Digite o código recebido e escolha sua nova senha."}

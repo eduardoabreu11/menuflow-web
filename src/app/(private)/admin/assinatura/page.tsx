@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import AdminSidebar from "../_components/adminSidebar";
+import PageHeader from "@/components/PageHeader";
 import CheckoutAssinatura from "./CheckoutAssinatura";
 
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,7 @@ function getPlanStatusInfo(subscription: OwnerSubscription | null, error: boolea
   return {
     label: subscription.status === "PAUSED" ? "Suspenso" : subscription.status === "OVERDUE" ? "Em atraso" : subscription.status,
     description: "Consulte a situação financeira e regularize sua assinatura, se necessário.",
-    badgeClass: "bg-red-100 text-red-700", cardClass: "border-red-500/20 bg-red-500/10",
+    badgeClass: "bg-red-100 text-sv-danger-text", cardClass: "border-red-500/20 bg-sv-danger-soft0/10",
   };
 }
 export default function AssinaturaPage() {
@@ -141,18 +142,12 @@ function AssinaturaContent() {
 
   if (!restaurant) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="sv-panel">
         <AdminSidebar />
 
-        <main className="min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
-          <div className="mx-auto w-full max-w-[1600px]">
-            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-              Assinatura
-            </h1>
-
-            <p className="mt-2 text-sm text-muted-foreground">
-              Carregando restaurante...
-            </p>
+        <main className="sv-page">
+          <div className="sv-content">
+            <PageHeader title="Assinatura" description="Carregando restaurante..." />
           </div>
         </main>
       </div>
@@ -160,178 +155,173 @@ function AssinaturaContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="sv-panel">
       <AdminSidebar />
 
-      <main className="min-w-0 min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
-        <div className="mx-auto w-full max-w-[1600px]">
-        <div className="mb-6 sm:mb-8">
-          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-            Assinatura
-          </h1>
+      <main className="sv-page">
+        <div className="sv-content">
+          <PageHeader
+              title="Assinatura"
+              description="Veja a situação do seu plano e acompanhe as cobranças."
+            />
 
-          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-            Veja o status do seu acesso ao Serviu e as informações do seu plano.
-          </p>
-        </div>
+          {restaurant.status === "BLOCKED" && (
+            <div className="sv-notice-danger flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
 
-        {restaurant.status === "BLOCKED" && (
-          <div className="mb-5 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700 sm:mb-6 sm:p-5">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+              <div>
+                <strong>Restaurante bloqueado.</strong>
 
-            <div>
-              <strong>Restaurante bloqueado.</strong>
-
-              <p className="mt-1">
-                O cardápio pode ficar limitado até a regularização da
-                assinatura. Entre em contato com o suporte para resolver.
-              </p>
+                <p className="mt-1">
+                  O cardápio pode ficar limitado até a regularização da
+                  assinatura. Entre em contato com o suporte para resolver.
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <CheckoutAssinatura restaurantId={restaurant.id} onSubscriptionChange={handleSubscriptionChange} onCheckingChange={setChecking} onFinancialChange={handleFinancialChange} onMutationStart={invalidateCache} cachedSubscription={subscription} />
-        {checking && subscriptionReady && <p role="status" className="my-2 text-xs text-muted-foreground">Atualizando informações da assinatura...</p>}
+          <CheckoutAssinatura restaurantId={restaurant.id} onSubscriptionChange={handleSubscriptionChange} onCheckingChange={setChecking} onFinancialChange={handleFinancialChange} onMutationStart={invalidateCache} cachedSubscription={subscription} />
+          {checking && subscriptionReady && <p role="status" className="my-2 text-xs text-muted-foreground">Atualizando informações da assinatura...</p>}
 
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
-          <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <CreditCard size={20} />
-            </div>
+          <div className="mt-6 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
+            <div className="min-w-0 sv-surface p-4 sm:p-5">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <CreditCard size={20} />
+              </div>
 
-            <p className="text-sm text-muted-foreground">Plano atual</p>
+              <p className="text-sm text-muted-foreground">Plano atual</p>
 
-            <h3 className="mt-2 text-xl font-bold text-foreground">
-              {subscriptionError ? "Consulta indisponível" : subscriptionReady ? (subscription?.plan_name ?? (subscription ? "Plano não informado" : "Nenhum plano contratado")) : <span role="status" aria-label="Carregando plano" className="block h-5 w-3/5 motion-safe:animate-pulse rounded-md bg-muted" />}
-            </h3>
+              <h3 className="mt-2 sv-section-title">
+                {subscriptionError ? "Consulta indisponível" : subscriptionReady ? (subscription?.plan_name ?? (subscription ? "Plano não informado" : "Nenhum plano contratado")) : <span role="status" aria-label="Carregando plano" className="block h-5 w-3/5 motion-safe:animate-pulse rounded-md bg-muted" />}
+              </h3>
 
-            <p className="mt-2 text-sm text-muted-foreground">
-              {!subscriptionReady ? (subscriptionError ? "Atualize para conferir seu plano." : "Consultando plano atual...") : subscription ? `Mensalidade: ${subscription.monthly_price == null ? "não informada" : Number(subscription.monthly_price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : "Contrate um plano para liberar as funcionalidades."}
-            </p>
-          </div>
-
-          <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <ShieldCheck size={20} />
-            </div>
-
-            <p className="text-sm text-muted-foreground">Situação do plano</p>
-
-            <h3 className="mt-2">
-              <span
-                className={`rounded-full px-3 py-1 text-sm font-semibold ${statusInfo.badgeClass}`}
-              >
-                {statusInfo.label}
-              </span>
-            </h3>
-
-            <p className="mt-3 text-sm text-muted-foreground">
-              {statusInfo.description}
-            </p>
-          </div>
-
-          <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Calendar size={20} />
-            </div>
-
-            <p className="text-sm text-muted-foreground">Cobranças</p>
-
-            <h3 className="mt-2 text-lg font-semibold text-foreground">
-              Gerenciadas pelo Serviu
-            </h3>
-
-            <p className="mt-2 text-sm text-muted-foreground">
-              Vencimentos e pagamentos são acompanhados pela plataforma.
-            </p>
-          </div>
-
-          <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Receipt size={20} />
-            </div>
-
-            <p className="text-sm text-muted-foreground">Histórico</p>
-
-            <h3 className="mt-2 text-lg font-semibold text-foreground">
-              {financeSummary && (!checking || financeSummary.total > 0) ? `${financeSummary.total} cobrança(s)` : "Aguardando dados"}
-            </h3>
-
-            <p className="mt-2 text-sm text-muted-foreground">
-              {financeSummary && (!checking || financeSummary.total > 0) ? `${financeSummary.paid} paga(s) · ${financeSummary.pending} pendente(s) ou vencida(s)` : "Consulte os pagamentos no histórico abaixo."}
-            </p>
-          </div>
-        </div>
-
-        <div className={`mt-6 rounded-2xl border p-4 sm:mt-8 sm:p-6 ${statusInfo.cardClass}`}>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <h2 className="break-words text-lg font-semibold text-foreground">
-                Restaurante: {restaurant.name}
-              </h2>
-
-              <p className="mt-1 text-sm text-muted-foreground">
-                O acesso ao cardápio depende do status financeiro e operacional
-                do restaurante.
+              <p className="mt-2 text-sm text-muted-foreground">
+                {!subscriptionReady ? (subscriptionError ? "Atualize para conferir seu plano." : "Consultando plano atual...") : subscription ? `Mensalidade: ${subscription.monthly_price == null ? "não informada" : Number(subscription.monthly_price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : "Contrate um plano para liberar as funcionalidades."}
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleOpenCardapio}
-                className="w-full border-border bg-card text-foreground hover:bg-accent lg:w-auto"
-              >
-                <ExternalLink size={16} />
-                Abrir cardápio
-              </Button>
+            <div className="min-w-0 sv-surface p-4 sm:p-5">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <ShieldCheck size={20} />
+              </div>
 
+              <p className="text-sm text-muted-foreground">Situação do plano</p>
+
+              <h3 className="mt-2">
+                <span
+                  className={`rounded-full px-3 py-1 text-sm font-semibold ${statusInfo.badgeClass}`}
+                >
+                  {statusInfo.label}
+                </span>
+              </h3>
+
+              <p className="mt-3 text-sm text-muted-foreground">
+                {statusInfo.description}
+              </p>
+            </div>
+
+            <div className="min-w-0 sv-surface p-4 sm:p-5">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Calendar size={20} />
+              </div>
+
+              <p className="text-sm text-muted-foreground">Cobranças</p>
+
+              <h3 className="mt-2 sv-section-title">
+                Gerenciadas pelo Serviu
+              </h3>
+
+              <p className="mt-2 text-sm text-muted-foreground">
+                Vencimentos e pagamentos são acompanhados pela plataforma.
+              </p>
+            </div>
+
+            <div className="min-w-0 sv-surface p-4 sm:p-5">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Receipt size={20} />
+              </div>
+
+              <p className="text-sm text-muted-foreground">Histórico</p>
+
+              <h3 className="mt-2 sv-section-title">
+                {financeSummary && (!checking || financeSummary.total > 0) ? `${financeSummary.total} cobrança(s)` : "Aguardando dados"}
+              </h3>
+
+              <p className="mt-2 text-sm text-muted-foreground">
+                {financeSummary && (!checking || financeSummary.total > 0) ? `${financeSummary.paid} paga(s) · ${financeSummary.pending} pendente(s) ou vencida(s)` : "Consulte os pagamentos no histórico abaixo."}
+              </p>
+            </div>
+          </div>
+
+          <div className={`mt-6 rounded-2xl border p-4 sm:mt-8 sm:p-6 ${statusInfo.cardClass}`}>
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <h2 className="sv-section-title">
+                  Restaurante: {restaurant.name}
+                </h2>
+
+                <p className="mt-1 text-sm text-muted-foreground">
+                  O acesso ao cardápio depende do status financeiro e operacional
+                  do restaurante.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleOpenCardapio}
+                  className="w-full border-border bg-card text-foreground hover:bg-accent lg:w-auto"
+                >
+                  <ExternalLink size={16} />
+                  Abrir cardápio
+                </Button>
+
+                <Button
+                  type="button"
+                  onClick={handleWhatsAppSupport}
+                  className="w-full bg-primary text-primary-foreground hover:opacity-90 lg:w-auto"
+                >
+                  <MessageCircle size={16} />
+                  Falar com suporte
+                </Button>
+              </div>
+            </div>
+          </div>
+
+                  <HistoricoFinanceiro refreshKey={`${subscription?.id ?? "none"}:${subscription?.status ?? "none"}:${subscription?.next_billing_date ?? "none"}:${revision}`} onSummaryChange={handleSummaryChange} />
+
+          <div className="mt-6 sv-surface sv-card sm:mt-8">
+            <h2 className="mb-2 sv-section-title">
+              Gerenciar assinatura
+            </h2>
+
+            <p className="mb-5 text-sm text-muted-foreground">
+              Para alterar plano, regularizar acesso, cancelar assinatura ou tratar
+              uma forma de pagamento indisponível, fale com o suporte.
+            </p>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-center">
               <Button
                 type="button"
                 onClick={handleWhatsAppSupport}
-                className="w-full bg-primary text-primary-foreground hover:opacity-90 lg:w-auto"
+                className="w-full bg-primary text-primary-foreground hover:opacity-90"
               >
                 <MessageCircle size={16} />
                 Falar com suporte
               </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => router.push("/admin/link")}
+                className="w-full border-border bg-background text-foreground hover:bg-accent"
+              >
+                <ExternalLink size={16} />
+                Ver Link & QR Code
+              </Button>
             </div>
           </div>
-        </div>
-
-                <HistoricoFinanceiro refreshKey={`${subscription?.id ?? "none"}:${subscription?.status ?? "none"}:${subscription?.next_billing_date ?? "none"}:${revision}`} onSummaryChange={handleSummaryChange} />
-
-        <div className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-8 sm:p-6">
-          <h2 className="mb-2 text-lg font-semibold text-foreground">
-            Gerenciar assinatura
-          </h2>
-
-          <p className="mb-5 text-sm text-muted-foreground">
-            Para alterar plano, regularizar acesso, cancelar assinatura ou tratar
-            uma forma de pagamento indisponível, fale com o suporte.
-          </p>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-center">
-            <Button
-              type="button"
-              onClick={handleWhatsAppSupport}
-              className="w-full bg-primary text-primary-foreground hover:opacity-90"
-            >
-              <MessageCircle size={16} />
-              Falar com suporte
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => router.push("/admin/link")}
-              className="w-full border-border bg-background text-foreground hover:bg-accent"
-            >
-              <ExternalLink size={16} />
-              Ver Link & QR Code
-            </Button>
-          </div>
-        </div>
         </div>
       </main>
     </div>

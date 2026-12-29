@@ -71,15 +71,15 @@ export default function PlanRestaurantUsage({
     : 0;
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+    <section className="sv-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Store size={20} />
           </div>
           <div>
-            <h2 className="font-semibold text-foreground">Uso de restaurantes</h2>
-            <p className="text-xs text-muted-foreground">
+            <h2 className="sv-section-title">Uso de restaurantes</h2>
+            <p className="sv-caption">
               {planName ?? "Consulte sua assinatura para saber o limite"}
             </p>
           </div>
@@ -103,7 +103,7 @@ export default function PlanRestaurantUsage({
               style={{ width: `${percent}%` }}
             />
           </div>
-          <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+          <div className="mt-2 flex flex-wrap justify-between gap-2 sv-caption">
             <span>{count} {count === 1 ? "restaurante utilizado" : "restaurantes utilizados"}</span>
             <span>{remaining} {remaining === 1 ? "vaga disponível" : "vagas disponíveis"}</span>
           </div>
@@ -114,7 +114,7 @@ export default function PlanRestaurantUsage({
           )}
         </>
       ) : (
-        !checking && <p className="mt-3 text-xs text-muted-foreground">{message || "Limite indisponível no momento."}</p>
+        !checking && <p className="mt-3 sv-caption">{message || "Limite indisponível no momento."}</p>
       )}
       <Link
         href="/admin/assinatura"

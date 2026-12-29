@@ -3,6 +3,7 @@ export const API_URL =
 
 export type ApiErrorResponse = {
   message?: string;
+  code?: string;
 };
 
 type ApiFetchOptions = RequestInit & {
@@ -18,6 +19,31 @@ export class ApiConnectionError extends Error {
   }
 }
 
+// O provedor vincula o tratador à sessão atual, não à requisição mais recente.
+let onExpired: (() => void) | null = null;
+
+let onMasterPending: (() => void) | null = null;
+
+export function watchSessionExpiry(handler: () => void, onPending?: () => void) {
+  onExpired = handler;
+  onMasterPending = onPending ?? null;
+  return () => {
+    if (onExpired === handler) {
+      onExpired = null;
+      onMasterPending = null;
+    }
+  };
+}
+
+export function isPrivatePage(pathname: string) {
+  return /^\/(?:admin|master)(?:\/|$)/.test(pathname) &&
+    !/^\/admin\/(?:login|esqueci-senha)(?:\/|$)/.test(pathname);
+}
+
+function isProtectedRequest(path: string) {
+  return !/^\/(?:login|logout|forgot-password|reset-password|public|register)(?:[/?#]|$)/i.test(path);
+}
+
 export async function apiFetch(
   path: string,
   options: ApiFetchOptions = {},
@@ -28,8 +54,12 @@ export async function apiFetch(
     typeof FormData !== "undefined" &&
     body instanceof FormData;
 
+  const expired = typeof window !== "undefined" && isPrivatePage(window.location.pathname) &&
+    isProtectedRequest(path) ? onExpired : null;
+  const pending = expired ? onMasterPending : null;
+  let response: Response;
   try {
-    return await fetch(`${API_URL}${path}`, {
+    response = await fetch(`${API_URL}${path}`, {
       ...rest,
       body,
       credentials: "include",
@@ -41,9 +71,23 @@ export async function apiFetch(
       },
     });
   } catch (error) {
+    if (rest.signal?.aborted) throw error;
     console.error(`Erro de conexão com a API em ${path}:`, error);
     throw new ApiConnectionError();
   }
+
+  // Apenas a primeira resposta da sessão atual pode invalidá-la.
+  if (response.status === 401 && expired && expired === onExpired &&
+      isPrivatePage(window.location.pathname)) {
+    onExpired = null;
+    onMasterPending = null;
+    expired();
+  } else if (response.status === 403 && pending && pending === onMasterPending) {
+    // A sessão segue válida. Não consumir o corpo que o serviço ainda precisa ler.
+    const data: ApiErrorResponse | null = await response.clone().json().catch(() => null);
+    if (data?.code === "MASTER_EMAIL_REQUIRED" && pending === onMasterPending) pending();
+  }
+  return response;
 }
 
 export async function getApiErrorMessage(
@@ -57,8 +101,14 @@ export async function getApiErrorMessage(
     backendMessage = errorData.message?.trim() ?? "";
   } catch {}
 
+  // Não exibir detalhes técnicos, dados de integração ou rastros de execução.
+  if (backendMessage.length > 450 ||
+      /(?:\b(?:TypeError|ReferenceError|SyntaxError|Prisma|Sequelize|SQLSTATE|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|stack trace|Bearer|access_token|api_key|password|authorization|exception)\b|\b(?:SELECT|INSERT INTO|UPDATE|DELETE FROM)\s|<\/?(?:html|body|script)\b|\n\s*at\s|https?:\/\/|\b(?:undefined|null)\b)/i.test(backendMessage)) {
+    backendMessage = "";
+  }
+
   if (response.status === 401) {
-    return "Sua sessão expirou ou não foi carregada. Entre novamente para continuar.";
+    return "Sua sessão expirou. Entre novamente para continuar.";
   }
 
   if (response.status === 403) {

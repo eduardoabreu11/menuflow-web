@@ -279,9 +279,9 @@ export default function Home() {
     "mb-2 block text-left text-sm font-semibold text-slate-700";
 
   return (
-    <main className="min-h-screen bg-[#f8fafc] text-slate-900">
+    <main className="sv-landing min-h-screen bg-[#f8fafc] text-slate-900">
       {/* HEADER */}
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6 sm:py-6">
         <a
           href="#inicio"
           className="text-3xl font-black tracking-tight text-orange-600"
@@ -305,7 +305,7 @@ export default function Home() {
 
         <a
           href="#cadastro"
-          className="rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-700"
+          className="rounded-xl bg-orange-600 px-3 py-3 text-sm sm:px-5 font-semibold text-white transition hover:bg-orange-700"
         >
           Criar minha conta
         </a>
@@ -314,7 +314,7 @@ export default function Home() {
       {/* HERO */}
       <section
         id="inicio"
-        className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 md:grid-cols-2 md:py-28"
+        className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-12 sm:px-6 md:grid-cols-2 md:gap-12 md:py-28"
       >
         <div>
           <span className="inline-block rounded-full bg-orange-100 px-4 py-2 text-sm font-semibold text-orange-700">
@@ -360,7 +360,7 @@ export default function Home() {
           <div className="absolute -inset-5 rounded-[40px] bg-orange-200/40 blur-3xl" />
 
           <div className="relative mx-auto max-w-sm rounded-[32px] border border-slate-200 bg-white p-5 shadow-2xl">
-            <div className="mb-5 flex items-center justify-between">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs text-slate-400">
                   Cardápio digital
@@ -376,7 +376,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="rounded-2xl bg-orange-500 p-6 text-white">
+            <div className="rounded-2xl bg-orange-500 p-4 sm:p-6 text-white">
               <p className="text-sm font-medium">
                 Oferta especial
               </p>
@@ -418,9 +418,9 @@ export default function Home() {
               ].map((produto) => (
                 <div
                   key={produto.nome}
-                  className="mb-3 flex items-center gap-4 rounded-xl border border-slate-100 p-3"
+                  className="mb-3 flex items-center gap-3 rounded-xl border border-slate-100 p-3"
                 >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-orange-50 text-3xl">
+                  <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-3xl">
                     {produto.emoji}
                   </div>
 
@@ -547,7 +547,7 @@ export default function Home() {
         id="cadastro"
         className="bg-slate-900 py-24 text-white"
       >
-        <div className="mx-auto max-w-5xl px-6">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="mb-12 text-center">
             <span className="rounded-full bg-orange-500/10 px-4 py-2 text-sm font-semibold text-orange-400">
               Comece agora
@@ -565,7 +565,7 @@ export default function Home() {
 
           <div className="mx-auto max-w-2xl overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl">
             {/* CABEÇALHO DO FORMULÁRIO */}
-            <div className="border-b border-slate-100 px-6 py-6 sm:px-10">
+            <div className="border-b border-slate-100 px-4 py-6 sm:px-10">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <h3 className="text-xl font-extrabold">
@@ -615,7 +615,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="px-6 py-8 sm:px-10">
+            <div className="px-4 py-6 sm:px-10 sm:py-8">
               {/* ETAPA 1 - FORMULÁRIO */}
               {etapa === "formulario" && (
                 <form

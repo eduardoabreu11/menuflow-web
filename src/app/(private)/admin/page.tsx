@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import AdminSidebar from "./_components/adminSidebar";
+import PageHeader from "@/components/PageHeader";
 import DashboardCard from "./_components/dashboardCard";
 import SetupSteps from "./_components/setupSteps";
 import RecentProducts from "./_components/recentProducts";
@@ -73,6 +74,7 @@ export default function AdminPage() {
   const [recentProducts, setRecentProducts] =
     useState<RecentProduct[]>([]);
 
+  const [statsReady, setStatsReady] = useState(false);
   const [loadingDashboard, setLoadingDashboard] =
     useState(true);
 
@@ -153,10 +155,12 @@ export default function AdminPage() {
         );
 
       setStats(data);
+      setStatsReady(true);
     } catch (error) {
+      setStatsReady(false);
       showError(
         error,
-        "Erro ao carregar o dashboard.",
+        "Não foi possível carregar o resumo do cardápio.",
       );
     } finally {
       setLoadingDashboard(false);
@@ -334,10 +338,10 @@ export default function AdminPage() {
 
   if (!restaurant) {
     return (
-      <main className="min-h-screen bg-background">
+      <main className="sv-panel">
         <AdminSidebar />
 
-        <section className="px-4 pb-6 pt-20 sm:px-6 lg:ml-64 lg:pt-6 xl:px-8">
+        <section className="sv-page">
           <p className="text-sm text-muted-foreground">
             Carregando restaurante...
           </p>
@@ -347,7 +351,7 @@ export default function AdminPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background">
+    <main className="sv-panel">
       <AdminSidebar />
 
       <ProductModal
@@ -379,81 +383,76 @@ export default function AdminPage() {
         onOpenChange={setOpenActionDialog}
       />
 
-      <section className="min-w-0 px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:pt-6 xl:px-8">
-        <div className="mx-auto w-full max-w-[1600px]">
-        <div className="mb-6 sm:mb-8">
-          <h1 className="break-words text-2xl font-bold text-foreground sm:text-3xl">
-            Olá, {restaurant.name}! 👋
-          </h1>
+      <section className="sv-page">
+        <div className="sv-content">
+          <PageHeader
+              title={`Olá, ${restaurant.name}!`}
+              description="Aqui está um resumo do seu cardápio."
+            />
 
-          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-            Aqui está um resumo do seu cardápio.
-          </p>
-        </div>
+          {loadingDashboard && (
+            <p className="mb-6 text-sm text-muted-foreground">
+              Carregando dashboard...
+            </p>
+          )}
 
-        {loadingDashboard && (
-          <p className="mb-6 text-sm text-muted-foreground">
-            Carregando dashboard...
-          </p>
-        )}
+          <div className="grid min-w-0 grid-cols-1 gap-4 min-[420px]:grid-cols-2 sm:gap-5 xl:grid-cols-4 xl:gap-6">
+            <DashboardCard
+              title="Categorias"
+              value={stats.categories}
+              description="Total de categorias"
+              icon={<Folder size={24} />}
+              iconBg="bg-primary"
+            />
 
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4 xl:gap-6">
-          <DashboardCard
-            title="Categorias"
-            value={stats.categories}
-            description="Total de categorias"
-            icon={<Folder size={24} />}
-            iconBg="bg-primary"
-          />
+            <DashboardCard
+              title="Produtos"
+              value={stats.products}
+              description="Total de produtos"
+              icon={
+                <ShoppingBag size={24} />
+              }
+              iconBg="bg-primary"
+            />
 
-          <DashboardCard
-            title="Produtos"
-            value={stats.products}
-            description="Total de produtos"
-            icon={
-              <ShoppingBag size={24} />
+            <DashboardCard
+              title="Produtos ativos"
+              value={stats.activeProducts}
+              description="Produtos publicados"
+              icon={
+                <CircleCheck size={24} />
+              }
+              iconBg="bg-primary"
+            />
+
+            <DashboardCard
+              title="Produtos inativos"
+              value={inactiveProducts}
+              description="Produtos ocultos"
+              icon={
+                <CircleOff size={24} />
+              }
+              iconBg="bg-muted-foreground"
+            />
+          </div>
+
+          {statsReady && !loadingDashboard && <SetupSteps stats={stats} />}
+
+          <RecentProducts
+            products={recentProducts}
+            loading={
+              loadingRecentProducts
             }
-            iconBg="bg-black"
-          />
-
-          <DashboardCard
-            title="Produtos ativos"
-            value={stats.activeProducts}
-            description="Produtos publicados"
-            icon={
-              <CircleCheck size={24} />
+            onEditProduct={
+              handleEditProduct
             }
-            iconBg="bg-primary"
-          />
-
-          <DashboardCard
-            title="Produtos inativos"
-            value={inactiveProducts}
-            description="Produtos ocultos"
-            icon={
-              <CircleOff size={24} />
+            onDeleteProduct={
+              handleOpenDeleteProduct
             }
-            iconBg="bg-zinc-700"
+            onToggleProduct={
+              handleToggleProduct
+            }
           />
-        </div>
-
-        <SetupSteps />
-
-        <RecentProducts
-          products={recentProducts}
-          loading={
-            loadingRecentProducts
-          }
-          onEditProduct={
-            handleEditProduct
-          }
-          onDeleteProduct={
-            handleOpenDeleteProduct
-          }
-          onToggleProduct={
-            handleToggleProduct
-          }
-        />
         </div>
       </section>
     </main>

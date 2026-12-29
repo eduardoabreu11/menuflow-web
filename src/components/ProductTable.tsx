@@ -47,7 +47,7 @@ export default function ProductTable({
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center shadow-sm">
+      <div className="sv-surface px-6 py-12 text-center">
         <p className="text-sm text-muted-foreground">
           Carregando produtos...
         </p>
@@ -57,7 +57,7 @@ export default function ProductTable({
 
   if (products.length === 0) {
     return (
-      <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center shadow-sm">
+      <div className="sv-surface px-6 py-12 text-center">
         <p className="text-sm text-muted-foreground">
           Nenhum produto encontrado.
         </p>
@@ -66,9 +66,9 @@ export default function ProductTable({
   }
 
   return (
-    <>
+    <div className="sv-list">
       {/* MOBILE + TABLET */}
-      <div className="space-y-3 lg:hidden">
+      <div className="sv-list-cards space-y-3">
         {products.map((product) => {
           const isActive = product.is_active;
           const category = getProductCategory(product);
@@ -76,7 +76,7 @@ export default function ProductTable({
           return (
             <article
               key={product.id}
-              className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+              className="overflow-hidden sv-surface"
             >
               <div className="p-4">
                 <div className="flex min-w-0 gap-3">
@@ -95,7 +95,7 @@ export default function ProductTable({
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <h3 className="min-w-0 break-words text-[15px] font-semibold leading-5 text-card-foreground">
                         {product.name}
                       </h3>
@@ -105,7 +105,7 @@ export default function ProductTable({
                       </p>
                     </div>
 
-                    <p className="mt-1 truncate text-xs font-medium text-primary">
+                    <p className="mt-1 text-xs font-medium text-primary">
                       {category}
                     </p>
 
@@ -144,7 +144,7 @@ export default function ProductTable({
                         href="/admin/produtos"
                         aria-label="Ver produto"
                         title="Ver produto"
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
                       >
                         <Eye size={16} />
                       </Link>
@@ -155,7 +155,7 @@ export default function ProductTable({
                       onClick={() => onEdit(product)}
                       aria-label="Editar produto"
                       title="Editar produto"
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
                     >
                       <Edit size={16} />
                     </button>
@@ -165,7 +165,7 @@ export default function ProductTable({
                       onClick={() => onDelete(product)}
                       aria-label="Excluir produto"
                       title="Excluir produto"
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500 transition hover:bg-red-500/20"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500 transition hover:bg-red-500/20"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -178,7 +178,7 @@ export default function ProductTable({
       </div>
 
       {/* DESKTOP */}
-      <div className="hidden overflow-hidden rounded-2xl border border-border bg-card shadow-sm lg:block">
+      <div className="sv-list-table overflow-hidden sv-surface">
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[850px] border-collapse">
             <thead>
@@ -272,7 +272,7 @@ export default function ProductTable({
                             href="/admin/produtos"
                             aria-label="Ver produto"
                             title="Ver produto"
-                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                            className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
                           >
                             <Eye size={16} />
                           </Link>
@@ -283,7 +283,7 @@ export default function ProductTable({
                           onClick={() => onEdit(product)}
                           aria-label="Editar produto"
                           title="Editar produto"
-                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                          className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground"
                         >
                           <Edit size={16} />
                         </button>
@@ -293,7 +293,7 @@ export default function ProductTable({
                           onClick={() => onDelete(product)}
                           aria-label="Excluir produto"
                           title="Excluir produto"
-                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500 transition hover:bg-red-500/20"
+                          className="flex h-11 w-11 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500 transition hover:bg-red-500/20"
                         >
                           <Trash2 size={16} />
                         </button>
@@ -306,6 +306,6 @@ export default function ProductTable({
           </table>
         </div>
       </div>
-    </>
+    </div>
   );
 }

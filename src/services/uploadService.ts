@@ -40,7 +40,7 @@ export async function uploadImage({
 
   if (!response.ok) {
     throw new Error(
-      await getApiErrorMessage(response, "Erro ao fazer upload da imagem"),
+      await getApiErrorMessage(response, "Não foi possível enviar a imagem"),
     );
   }
 
@@ -64,7 +64,7 @@ export async function uploadVideo({
 
   if (!response.ok) {
     throw new Error(
-      await getApiErrorMessage(response, "Erro ao fazer upload do vídeo"),
+      await getApiErrorMessage(response, "Não foi possível enviar o vídeo"),
     );
   }
 

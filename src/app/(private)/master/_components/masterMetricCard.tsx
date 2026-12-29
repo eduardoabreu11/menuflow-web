@@ -14,18 +14,18 @@ export function MasterMetricCard({
   icon,
 }: MasterMetricCardProps) {
   return (
-    <div className="rounded-xl border border-border bg-card p-5 transition-all hover:shadow-sm">
+    <div className="sv-surface sv-master-metric p-4 sm:p-5 transition-all hover:shadow-sm">
       <div className="flex items-start gap-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           {icon}
         </div>
 
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <p className="text-sm text-muted-foreground">
             {title}
           </p>
 
-          <h3 className="mt-1 text-2xl font-bold text-foreground">
+          <h3 className="mt-1 sv-metric">
             {value}
           </h3>
 

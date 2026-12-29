@@ -1,5 +1,11 @@
 "use client";
 
+import { MasterSearch } from "../_components/MasterSearch";
+
+import { MasterDialog } from "../_components/MasterDialog";
+
+import { useFeedback } from "@/context/FeedbackContext";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -8,20 +14,18 @@ import {
   Lock,
   Pencil,
   Plus,
-  Search,
   Store,
   Trash2,
   Unlock,
   UserRound,
 } from "lucide-react";
 
-import ConfirmDialog from "@/components/ConfirmDialog";
+import { MasterConfirmation } from "../_components/MasterConfirmation";
 
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
+  DialogBody,
+
   DialogFooter,
 } from "@/components/ui/dialog";
 
@@ -29,8 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { MasterSidebar } from "../_components/masterSidebar";
-import { MasterTopbar } from "../_components/masterTopbar";
+import PageHeader from "@/components/PageHeader";
 
 import {
   activateRestaurant,
@@ -47,9 +50,9 @@ import { getUsers, type User } from "@/services/userService";
 type StatusFilter = "ALL" | "ACTIVE" | "BLOCKED" | "INACTIVE";
 
 const statusStyles = {
-  ACTIVE: "bg-green-100 text-green-700",
-  BLOCKED: "bg-red-100 text-red-700",
-  INACTIVE: "bg-zinc-100 text-zinc-700",
+  ACTIVE: "sv-master-tone-ok",
+  BLOCKED: "sv-master-tone-danger",
+  INACTIVE: "sv-master-tone-neutral",
 };
 
 const statusLabels = {
@@ -59,6 +62,7 @@ const statusLabels = {
 };
 
 export default function MasterRestaurantsPage() {
+  const feedback = useFeedback();
   const router = useRouter();
 
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -114,12 +118,7 @@ export default function MasterRestaurantsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao carregar restaurantes");
+      feedback.reportError(error, "carregar os restaurantes");
     } finally {
       setLoading(false);
     }
@@ -227,17 +226,17 @@ export default function MasterRestaurantsPage() {
 
   async function handleCreateRestaurant() {
     if (!createOwnerId) {
-      alert("Selecione o dono do restaurante");
+      feedback.warning("Confira os dados", "Selecione o responsável pelo restaurante.");
       return;
     }
 
     if (!createName.trim()) {
-      alert("Informe o nome do restaurante");
+      feedback.warning("Confira os dados", "Informe o nome do restaurante.");
       return;
     }
 
     if (!createSlug.trim()) {
-      alert("Informe o slug do restaurante");
+      feedback.warning("Confira os dados", "Informe o nome do link do cardápio.");
       return;
     }
 
@@ -258,12 +257,7 @@ export default function MasterRestaurantsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao criar restaurante");
+      feedback.reportError(error, "criar o restaurante");
     } finally {
       setCreateLoading(false);
     }
@@ -273,12 +267,12 @@ export default function MasterRestaurantsPage() {
     if (!editingRestaurant) return;
 
     if (!editName.trim()) {
-      alert("Informe o nome do restaurante");
+      feedback.warning("Confira os dados", "Informe o nome do restaurante.");
       return;
     }
 
     if (!editSlug.trim()) {
-      alert("Informe o slug do restaurante");
+      feedback.warning("Confira os dados", "Informe o nome do link do cardápio.");
       return;
     }
 
@@ -298,12 +292,7 @@ export default function MasterRestaurantsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao atualizar restaurante");
+      feedback.reportError(error, "atualizar o restaurante");
     } finally {
       setEditLoading(false);
     }
@@ -323,12 +312,7 @@ export default function MasterRestaurantsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao bloquear restaurante");
+      feedback.reportError(error, "bloquear o restaurante");
     } finally {
       setActionLoading(false);
     }
@@ -348,12 +332,7 @@ export default function MasterRestaurantsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao ativar restaurante");
+      feedback.reportError(error, "ativar o restaurante");
     } finally {
       setActionLoading(false);
     }
@@ -373,271 +352,239 @@ export default function MasterRestaurantsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao excluir restaurante");
+      feedback.reportError(error, "excluir o restaurante");
     } finally {
       setActionLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <MasterSidebar />
+    <>
+      <PageHeader
+        title="Restaurantes"
+        description="O plano pertence à conta do dono, não a cada restaurante."
+        actions={
+          <button
+          type="button"
+          onClick={handleOpenCreateDialog}
+          className="sv-action"
+        >
+          <Plus size={18} />
+          Novo restaurante
+        </button>
+        }
+      />
 
-      <div className="ml-64">
-        <MasterTopbar />
+      <div className="sv-master-filters">
+        <MasterSearch label="Buscar restaurante ou dono" placeholder="Buscar restaurante ou dono…" value={search} onChange={setSearch} />
 
-        <main className="p-8">
-          <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground">
-                Restaurantes
-              </h1>
-
-              <p className="mt-1 text-muted-foreground">
-                Gerencie os restaurantes cadastrados. O plano fica vinculado ao
-                dono da conta.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleOpenCreateDialog}
-              className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-            >
-              <Plus size={18} />
-              Novo restaurante
-            </button>
-          </div>
-
-          <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="relative w-full md:max-w-sm">
-              <Search
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-
-              <input
-                type="text"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar restaurante ou dono..."
-                className="h-10 w-full rounded-lg border border-border bg-card pl-10 pr-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
-              />
-            </div>
-
-            <div className="flex gap-3">
-              <select
-                value={statusFilter}
-                onChange={(event) =>
-                  setStatusFilter(event.target.value as StatusFilter)
-                }
-                className="h-10 rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-              >
-                <option value="ALL">Todos os status</option>
-                <option value="ACTIVE">Ativos</option>
-                <option value="BLOCKED">Bloqueados</option>
-                <option value="INACTIVE">Inativos</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card">
-            <div className="overflow-hidden rounded-xl">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-muted-foreground">
-                  <tr>
-                    <th className="px-5 py-4 font-medium">Restaurante</th>
-                    <th className="px-5 py-4 font-medium">Slug</th>
-                    <th className="px-5 py-4 font-medium">Dono</th>
-                    <th className="px-5 py-4 font-medium">Status</th>
-                    <th className="px-5 py-4 font-medium">Cadastro</th>
-                    <th className="px-5 py-4 text-right font-medium">Ações</th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-border">
-                  {loading && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="px-5 py-8 text-center text-muted-foreground"
-                      >
-                        Carregando restaurantes...
-                      </td>
-                    </tr>
-                  )}
-
-                  {!loading && filteredRestaurants.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="px-5 py-8 text-center text-muted-foreground"
-                      >
-                        Nenhum restaurante encontrado.
-                      </td>
-                    </tr>
-                  )}
-
-                  {!loading &&
-                    filteredRestaurants.map((restaurant) => {
-                      const owner = getOwnerById(restaurant.owner_user_id);
-
-                      return (
-                        <tr
-                          key={restaurant.id}
-                          className="transition hover:bg-accent/50"
-                        >
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-3">
-                              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                <Store size={18} />
-                              </div>
-
-                              <span className="font-medium text-foreground">
-                                {restaurant.name}
-                              </span>
-                            </div>
-                          </td>
-
-                          <td className="px-5 py-4 text-muted-foreground">
-                            {restaurant.slug}
-                          </td>
-
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-3">
-                              <div>
-                                <p className="font-medium text-foreground">
-                                  {owner?.name ?? "Dono não encontrado"}
-                                </p>
-
-                                <p className="text-xs text-muted-foreground">
-                                  {owner?.email ?? restaurant.owner_user_id}
-                                </p>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleViewOwner(restaurant.owner_user_id)
-                                }
-                                className="rounded-lg border border-border p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                                title="Ver dono"
-                              >
-                                <UserRound size={15} />
-                              </button>
-                            </div>
-                          </td>
-
-                          <td className="px-5 py-4">
-                            <span
-                              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                                statusStyles[
-                                  restaurant.status as keyof typeof statusStyles
-                                ] ?? "bg-zinc-100 text-zinc-700"
-                              }`}
-                            >
-                              {statusLabels[
-                                restaurant.status as keyof typeof statusLabels
-                              ] ?? restaurant.status}
-                            </span>
-                          </td>
-
-                          <td className="px-5 py-4 text-muted-foreground">
-                            {formatDate(restaurant.created_at)}
-                          </td>
-
-                          <td className="px-5 py-4">
-                            <div className="flex justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleViewRestaurant(restaurant)}
-                                className="rounded-lg border border-border p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                                title="Ver detalhes"
-                              >
-                                <Eye size={16} />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditDialog(restaurant)}
-                                className="rounded-lg border border-border p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                                title="Editar restaurante"
-                              >
-                                <Pencil size={16} />
-                              </button>
-
-                              {restaurant.status === "BLOCKED" ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleOpenActivateDialog(restaurant)
-                                  }
-                                  className="rounded-lg border border-border p-2 text-green-600 transition hover:bg-green-50"
-                                  title="Ativar restaurante"
-                                >
-                                  <Unlock size={16} />
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleOpenBlockDialog(restaurant)
-                                  }
-                                  className="rounded-lg border border-border p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                                  title="Bloquear restaurante"
-                                >
-                                  <Lock size={16} />
-                                </button>
-                              )}
-
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleOpenDeleteDialog(restaurant)
-                                }
-                                className="rounded-lg border border-border p-2 text-red-600 transition hover:bg-red-50"
-                                title="Excluir restaurante"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-border px-5 py-4">
-              <p className="text-sm text-muted-foreground">
-                Mostrando {filteredRestaurants.length} de {restaurants.length}{" "}
-                restaurantes
-              </p>
-            </div>
-          </div>
-        </main>
+        <div className="sv-master-filter-group">
+          <select
+            aria-label="Status do restaurante"
+            value={statusFilter}
+            onChange={(event) =>
+              setStatusFilter(event.target.value as StatusFilter)
+            }
+            className="sv-field"
+          >
+            <option value="ALL">Todos os status</option>
+            <option value="ACTIVE">Ativos</option>
+            <option value="BLOCKED">Bloqueados</option>
+            <option value="INACTIVE">Inativos</option>
+          </select>
+        </div>
       </div>
 
-      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Novo restaurante</DialogTitle>
-          </DialogHeader>
+      <div className="sv-surface">
+        <div className="sv-master-table-scroll rounded-xl" role="region" aria-label="Restaurantes" tabIndex={0}>
+          <table role="table" className="sv-records w-full text-left text-sm" data-columns="6">
+            <thead role="rowgroup" className="border-b border-border bg-muted/40 text-muted-foreground">
+              <tr role="row">
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Restaurante</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Nome do link</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Dono</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Status</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Cadastro</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 text-right font-medium">Ações</th>
+              </tr>
+            </thead>
 
-          <div className="space-y-4">
+            <tbody role="rowgroup" className="divide-y divide-border">
+              {loading && (
+                <tr role="row">
+                  <td role="cell"
+                    colSpan={6}
+                    className="px-5 py-8 text-center text-muted-foreground"
+                  >
+                    Carregando restaurantes...
+                  </td>
+                </tr>
+              )}
+
+              {!loading && filteredRestaurants.length === 0 && (
+                <tr role="row">
+                  <td role="cell"
+                    colSpan={6}
+                    className="px-5 py-8 text-center text-muted-foreground"
+                  >
+                    Nenhum restaurante encontrado.
+                  </td>
+                </tr>
+              )}
+
+              {!loading &&
+                filteredRestaurants.map((restaurant) => {
+                  const owner = getOwnerById(restaurant.owner_user_id);
+
+                  return (
+                    <tr role="row"
+                      key={restaurant.id}
+                      className="transition hover:bg-accent/50"
+                    >
+                      <td role="cell" data-label="Restaurante" className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <Store size={18} />
+                          </div>
+
+                          <span className="font-medium text-foreground">
+                            {restaurant.name}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td role="cell" data-label="Nome do link" data-wide className="px-5 py-4 text-muted-foreground">
+                        {restaurant.slug}
+                      </td>
+
+                      <td role="cell" data-label="Dono" data-wide className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <div>
+                            <p className="font-medium text-foreground">
+                              {owner?.name ?? "Dono não encontrado"}
+                            </p>
+
+                            <p className="text-xs text-muted-foreground">
+                              {owner?.email ?? restaurant.owner_user_id}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleViewOwner(restaurant.owner_user_id)
+                            }
+                            className="sv-master-icon-action"
+                            aria-label="Ver dono" title="Ver dono"
+                          >
+                            <UserRound size={15} />
+                          </button>
+                        </div>
+                      </td>
+
+                      <td role="cell" data-label="Status" className="px-5 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-medium ${
+                            statusStyles[
+                              restaurant.status as keyof typeof statusStyles
+                            ] ?? "sv-master-tone-neutral"
+                          }`}
+                        >
+                          {statusLabels[
+                            restaurant.status as keyof typeof statusLabels
+                          ] ?? restaurant.status}
+                        </span>
+                      </td>
+
+                      <td role="cell" data-label="Cadastro" className="px-5 py-4 text-muted-foreground">
+                        {formatDate(restaurant.created_at)}
+                      </td>
+
+                      <td role="cell" data-label="Ações" data-actions className="px-5 py-4">
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleViewRestaurant(restaurant)}
+                            className="sv-master-icon-action"
+                            aria-label="Ver detalhes" title="Ver detalhes"
+                          >
+                            <Eye size={16} />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditDialog(restaurant)}
+                            className="sv-master-icon-action"
+                            aria-label="Editar restaurante" title="Editar restaurante"
+                          >
+                            <Pencil size={16} />
+                          </button>
+
+                          {restaurant.status === "BLOCKED" ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenActivateDialog(restaurant)
+                              }
+                              className="sv-master-icon-action"
+                              aria-label="Ativar restaurante" title="Ativar restaurante"
+                            >
+                              <Unlock size={16} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenBlockDialog(restaurant)
+                              }
+                              className="sv-master-icon-action"
+                              aria-label="Bloquear restaurante" title="Bloquear restaurante"
+                            >
+                              <Lock size={16} />
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenDeleteDialog(restaurant)
+                            }
+                            className="sv-master-icon-action" data-danger
+                            aria-label="Excluir restaurante" title="Excluir restaurante"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-border px-5 py-4">
+          <p className="text-sm text-muted-foreground">
+            Mostrando {filteredRestaurants.length} de {restaurants.length}{" "}
+            {restaurants.length === 1 ? "restaurante" : "restaurantes"}
+          </p>
+        </div>
+      </div>
+
+      <Dialog open={createDialogOpen} onOpenChange={(next) => { if (!createLoading) setCreateDialogOpen(next); }}>
+        <MasterDialog
+          title="Novo restaurante"
+          description="Selecione o responsável e preencha os dados do restaurante."
+          busy={createLoading}
+        >
+          <DialogBody className="space-y-5">
             <div>
-              <Label>Dono do restaurante</Label>
+              <Label htmlFor="master-restaurantes-1">Dono do restaurante</Label>
 
-              <select
+              <select id="master-restaurantes-1"
                 value={createOwnerId}
                 onChange={(event) => setCreateOwnerId(event.target.value)}
-                className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary"
+                className="mt-2 w-full"
               >
                 <option value="">Selecione um dono</option>
 
@@ -649,16 +596,16 @@ export default function MasterRestaurantsPage() {
               </select>
 
               {ownerUsers.length === 0 && (
-                <p className="mt-2 text-xs text-red-600">
+                <p className="mt-2 text-xs text-sv-danger-text">
                   Cadastre um usuário dono antes de criar um restaurante.
                 </p>
               )}
             </div>
 
             <div>
-              <Label>Nome</Label>
+              <Label htmlFor="master-restaurantes-2">Nome</Label>
 
-              <Input
+              <Input id="master-restaurantes-2"
                 value={createName}
                 onChange={(event) => {
                   const value = event.target.value;
@@ -675,9 +622,9 @@ export default function MasterRestaurantsPage() {
             </div>
 
             <div>
-              <Label>Slug</Label>
+              <Label htmlFor="master-restaurantes-3">Nome do link</Label>
 
-              <Input
+              <Input id="master-restaurantes-3"
                 value={createSlug}
                 onChange={(event) =>
                   setCreateSlug(generateSlug(event.target.value))
@@ -692,16 +639,16 @@ export default function MasterRestaurantsPage() {
             </div>
 
             <div>
-              <Label>Descrição</Label>
+              <Label htmlFor="master-restaurantes-4">Descrição</Label>
 
-              <textarea
+              <textarea id="master-restaurantes-4"
                 value={createDescription}
                 onChange={(event) => setCreateDescription(event.target.value)}
                 placeholder="Descrição do restaurante"
-                className="mt-2 min-h-24 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+                className="mt-2 w-full"
               />
             </div>
-          </div>
+          </DialogBody>
 
           <DialogFooter>
             <Button
@@ -722,20 +669,20 @@ export default function MasterRestaurantsPage() {
               {createLoading ? "Criando..." : "Criar restaurante"}
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </MasterDialog>
       </Dialog>
 
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar restaurante</DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-4">
+      <Dialog open={editDialogOpen} onOpenChange={(next) => { if (!editLoading) setEditDialogOpen(next); }}>
+        <MasterDialog
+          title="Editar restaurante"
+          description="Atualize os dados do restaurante e o endereço do cardápio."
+          busy={editLoading}
+        >
+          <DialogBody className="space-y-5">
             <div>
-              <Label>Nome</Label>
+              <Label htmlFor="master-restaurantes-5">Nome</Label>
 
-              <Input
+              <Input id="master-restaurantes-5"
                 value={editName}
                 onChange={(event) => setEditName(event.target.value)}
                 placeholder="Nome do restaurante"
@@ -744,9 +691,9 @@ export default function MasterRestaurantsPage() {
             </div>
 
             <div>
-              <Label>Slug</Label>
+              <Label htmlFor="master-restaurantes-6">Nome do link</Label>
 
-              <Input
+              <Input id="master-restaurantes-6"
                 value={editSlug}
                 onChange={(event) =>
                   setEditSlug(generateSlug(event.target.value))
@@ -757,20 +704,20 @@ export default function MasterRestaurantsPage() {
             </div>
 
             <div>
-              <Label>Descrição</Label>
+              <Label htmlFor="master-restaurantes-7">Descrição</Label>
 
-              <textarea
+              <textarea id="master-restaurantes-7"
                 value={editDescription}
                 onChange={(event) => setEditDescription(event.target.value)}
                 placeholder="Descrição do restaurante"
-                className="mt-2 min-h-24 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+                className="mt-2 w-full"
               />
             </div>
 
             <p className="text-xs text-muted-foreground">
               O dono atual não é alterado por este formulário.
             </p>
-          </div>
+          </DialogBody>
 
           <DialogFooter>
             <Button
@@ -788,47 +735,35 @@ export default function MasterRestaurantsPage() {
               {editLoading ? "Salvando..." : "Salvar alterações"}
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </MasterDialog>
       </Dialog>
 
-      <ConfirmDialog
+      <MasterConfirmation
+        action="blockRestaurant"
+        target={selectedRestaurant?.name}
         open={blockDialogOpen}
         onOpenChange={setBlockDialogOpen}
-        title="Bloquear restaurante"
-        description={`Tem certeza que deseja bloquear ${
-          selectedRestaurant?.name ?? "este restaurante"
-        }? O dono não poderá gerenciar este cardápio enquanto estiver bloqueado.`}
-        type="danger"
-        confirmText="Bloquear"
         loading={actionLoading}
         onConfirm={handleBlockRestaurant}
       />
 
-      <ConfirmDialog
+      <MasterConfirmation
+        action="activateRestaurant"
+        target={selectedRestaurant?.name}
         open={activateDialogOpen}
         onOpenChange={setActivateDialogOpen}
-        title="Ativar restaurante"
-        description={`Deseja ativar ${
-          selectedRestaurant?.name ?? "este restaurante"
-        } novamente? O dono voltará a gerenciar o cardápio.`}
-        type="success"
-        confirmText="Ativar"
         loading={actionLoading}
         onConfirm={handleActivateRestaurant}
       />
 
-      <ConfirmDialog
+      <MasterConfirmation
+        action="deleteRestaurant"
+        target={selectedRestaurant?.name}
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
-        title="Excluir restaurante"
-        description={`Tem certeza que deseja excluir ${
-          selectedRestaurant?.name ?? "este restaurante"
-        }? Essa ação não poderá ser desfeita.`}
-        type="danger"
-        confirmText="Excluir"
         loading={actionLoading}
         onConfirm={handleDeleteRestaurant}
       />
-    </div>
+    </>
   );
 }

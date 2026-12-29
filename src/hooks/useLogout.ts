@@ -1,11 +1,14 @@
 "use client";
 
+import { useFeedback } from "@/context/FeedbackContext";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/context/AuthContext";
 
 export function useLogout() {
+  const feedback = useFeedback();
   const router = useRouter();
   const { signOut } = useAuth();
 
@@ -20,7 +23,7 @@ export function useLogout() {
       router.replace("/admin/login");
     } catch (error) {
       console.error(error);
-      alert("Erro ao sair da conta");
+      feedback.error("Não foi possível confirmar a saída", "Atualize a página e verifique se você ainda está conectado.");
     } finally {
       setLoading(false);
     }

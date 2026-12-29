@@ -1,6 +1,11 @@
 "use client";
 
+import { MasterSearch } from "../_components/MasterSearch";
+
+import { MasterDialog } from "../_components/MasterDialog";
+
 import { useFeedback } from "@/context/FeedbackContext";
+import { Dialog, DialogBody, DialogFooter } from "@/components/ui/dialog";
 
 import { useEffect, useMemo, useState } from "react";
 
@@ -11,13 +16,10 @@ import {
   Plus,
   Power,
   RefreshCw,
-  Search,
   Trash2,
-  X,
 } from "lucide-react";
 
-import { MasterSidebar } from "../_components/masterSidebar";
-import { MasterTopbar } from "../_components/masterTopbar";
+import PageHeader from "@/components/PageHeader";
 
 import {
   createPlan,
@@ -87,8 +89,8 @@ function getPlanStatus(plan: Plan) {
 
 function getStatusClass(plan: Plan) {
   return plan.is_active
-    ? "bg-green-100 text-green-700"
-    : "bg-red-100 text-red-700";
+    ? "sv-master-tone-ok"
+    : "sv-master-tone-danger";
 }
 
 function normalizeMoney(value: string) {
@@ -165,7 +167,8 @@ function getLimitInputValue(value: number | string | null | undefined) {
 }
 
 export default function MasterPlansPage() {
-  const { confirmAction } = useFeedback();
+  const feedback = useFeedback();
+  const { confirmAction } = feedback;
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
 
@@ -293,7 +296,7 @@ export default function MasterPlansPage() {
   async function handleSavePlan() {
     try {
       if (!formData.name.trim()) {
-        alert("Informe o nome do plano");
+        feedback.warning("Confira os dados", "Informe o nome do plano.");
         return;
       }
 
@@ -301,12 +304,12 @@ export default function MasterPlansPage() {
       const annualPrice = normalizeMoney(formData.annual_price);
 
       if (!monthlyPrice || monthlyPrice <= 0) {
-        alert("Informe um preço mensal válido");
+        feedback.warning("Confira os dados", "Informe um preço mensal válido.");
         return;
       }
 
       if (!annualPrice || annualPrice <= 0) {
-        alert("Informe um preço anual válido");
+        feedback.warning("Confira os dados", "Informe um preço anual válido.");
         return;
       }
 
@@ -337,12 +340,7 @@ export default function MasterPlansPage() {
     } catch (err) {
       console.error(err);
 
-      if (err instanceof Error) {
-        alert(err.message);
-        return;
-      }
-
-      alert("Erro ao salvar plano");
+      feedback.reportError(err, "salvar o plano");
     } finally {
       setSaving(false);
     }
@@ -350,11 +348,11 @@ export default function MasterPlansPage() {
 
   async function handleDisablePlan(plan: Plan) {
     if (!plan.is_active) {
-      alert("Este plano já está inativo.");
+      feedback.info("Plano inativo", "Não é necessário desativar o plano novamente.");
       return;
     }
 
-    const confirmed = await confirmAction({title:"Desativar plano?", description:`Deseja desativar o plano "${plan.name}"?`, confirmText:"Desativar plano", type:"warning"});
+    const confirmed = await confirmAction({title:"Desativar plano", description:`Desativar o plano “${plan.name}”?`, confirmText:"Desativar", type:"warning"});
 
     if (!confirmed) return;
 
@@ -366,19 +364,14 @@ export default function MasterPlansPage() {
     } catch (err) {
       console.error(err);
 
-      if (err instanceof Error) {
-        alert(err.message);
-        return;
-      }
-
-      alert("Erro ao desativar plano");
+      feedback.reportError(err, "desativar o plano");
     } finally {
       setActionLoading(false);
     }
   }
 
   async function handleDeletePlan(plan: Plan) {
-    const confirmed = await confirmAction({title:"Confirmar exclusão", description:`Tem certeza que deseja excluir o plano "${plan.name}"? Essa ação não poderá ser desfeita.`, confirmText:"Excluir", type:"danger"});
+    const confirmed = await confirmAction({title:"Excluir plano", description:`Excluir o plano “${plan.name}”? Esta ação não pode ser desfeita.`, confirmText:"Excluir", type:"danger"});
 
     if (!confirmed) return;
 
@@ -390,311 +383,259 @@ export default function MasterPlansPage() {
     } catch (err) {
       console.error(err);
 
-      if (err instanceof Error) {
-        alert(err.message);
-        return;
-      }
-
-      alert("Erro ao excluir plano");
+      feedback.reportError(err, "excluir o plano");
     } finally {
       setActionLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <MasterSidebar />
+    <>
+      <PageHeader
+        title="Planos"
+        description="Defina preços e limites dos planos por conta."
+        actions={
+          <div className="sv-page-actions">
+          <button
+            type="button"
+            onClick={loadPlans}
+            disabled={loading}
+            className="sv-action sv-action-outline"
+          >
+            {loading ? (
+              <Loader2 size={18} className="animate-spin" />
+            ) : (
+              <RefreshCw size={18} />
+            )}
+            Atualizar
+          </button>
 
-      <div className="ml-64">
-        <MasterTopbar />
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="sv-action"
+          >
+            <Plus size={18} />
+            Novo plano
+          </button>
+        </div>
+        }
+      />
 
-        <main className="p-8">
-          <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground">Planos</h1>
+      {error && (
+        <div role="alert" className="sv-notice-danger">
+          {error}
+        </div>
+      )}
 
-              <p className="mt-1 text-muted-foreground">
-                Gerencie os planos reais disponíveis para os restaurantes.
-              </p>
-            </div>
+      <div className="sv-master-filters">
+        <MasterSearch label="Buscar plano" placeholder="Buscar plano…" value={search} onChange={setSearch} />
 
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={loadPlans}
-                disabled={loading}
-                className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {loading ? (
-                  <Loader2 size={18} className="animate-spin" />
-                ) : (
-                  <RefreshCw size={18} />
-                )}
-                Atualizar
-              </button>
-
-              <button
-                type="button"
-                onClick={openCreateModal}
-                className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-              >
-                <Plus size={18} />
-                Novo Plano
-              </button>
-            </div>
-          </div>
-
-          {error && (
-            <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              {error}
-            </div>
-          )}
-
-          <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="relative w-full md:max-w-sm">
-              <Search
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-
-              <input
-                type="text"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar plano..."
-                className="h-10 w-full rounded-lg border border-border bg-card pl-10 pr-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
-              />
-            </div>
-
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="h-10 rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-            >
-              <option value="ALL">Todos os status</option>
-              <option value="ACTIVE">Ativos</option>
-              <option value="INACTIVE">Inativos</option>
-            </select>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card">
-            <div className="overflow-hidden rounded-xl">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-muted-foreground">
-                  <tr>
-                    <th className="px-5 py-4 font-medium">Plano</th>
-                    <th className="px-5 py-4 font-medium">Mensal</th>
-                    <th className="px-5 py-4 font-medium">Anual</th>
-                    <th className="px-5 py-4 font-medium">Restaurantes</th>
-                    <th className="px-5 py-4 font-medium">Produtos</th>
-                    <th className="px-5 py-4 font-medium">Categorias</th>
-                    <th className="px-5 py-4 font-medium">Status</th>
-                    <th className="px-5 py-4 text-right font-medium">Ações</th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-border">
-                  {filteredPlans.map((plan) => (
-                    <tr key={plan.id} className="transition hover:bg-accent/50">
-                      <td className="px-5 py-4">
-                        <div>
-                          <p className="font-medium text-foreground">
-                            {plan.name}
-                          </p>
-
-                          <p className="text-xs text-muted-foreground">
-                            {plan.description || "Sem descrição"}
-                          </p>
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-4 text-muted-foreground">
-                        {formatCurrency(plan.monthly_price)}
-                      </td>
-
-                      <td className="px-5 py-4 text-muted-foreground">
-                        {formatCurrency(plan.annual_price)}
-                      </td>
-
-                      <td className="px-5 py-4 text-muted-foreground">
-                        {formatLimit(plan.max_restaurants, "restaurante")}
-                      </td>
-
-                      <td className="px-5 py-4 text-muted-foreground">
-                        {formatLimit(plan.max_products, "produto")}
-                      </td>
-
-                      <td className="px-5 py-4 text-muted-foreground">
-                        {formatLimit(plan.max_categories, "categoria")}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-medium ${getStatusClass(
-                            plan,
-                          )}`}
-                        >
-                          {getPlanStatus(plan)}
-                        </span>
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openViewModal(plan)}
-                            className="rounded-lg border border-border p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                          >
-                            <Eye size={16} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(plan)}
-                            className="rounded-lg border border-border p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                          >
-                            <Pencil size={16} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDisablePlan(plan)}
-                            disabled={actionLoading || !plan.is_active}
-                            className="rounded-lg border border-border p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <Power size={16} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePlan(plan)}
-                            disabled={actionLoading}
-                            className="rounded-lg border border-border p-2 text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-
-                  {!loading && filteredPlans.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={8}
-                        className="px-5 py-10 text-center text-sm text-muted-foreground"
-                      >
-                        Nenhum plano encontrado.
-                      </td>
-                    </tr>
-                  )}
-
-                  {loading && (
-                    <tr>
-                      <td
-                        colSpan={8}
-                        className="px-5 py-10 text-center text-sm text-muted-foreground"
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <Loader2 size={16} className="animate-spin" />
-                          Carregando planos...
-                        </span>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-border px-5 py-4">
-              <p className="text-sm text-muted-foreground">
-                Mostrando {filteredPlans.length} de {plans.length} planos
-              </p>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent"
-                >
-                  1
-                </button>
-              </div>
-            </div>
-          </div>
-        </main>
+        <select
+          aria-label="Status do plano"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+          className="sv-field"
+        >
+          <option value="ALL">Todos os status</option>
+          <option value="ACTIVE">Ativos</option>
+          <option value="INACTIVE">Inativos</option>
+        </select>
       </div>
 
-      {modalMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-bold text-foreground">
-                  {modalMode === "create" && "Novo plano"}
-                  {modalMode === "edit" && "Editar plano"}
-                  {modalMode === "view" && "Detalhes do plano"}
-                </h2>
+      <div className="sv-surface">
+        <div className="sv-master-table-scroll rounded-xl" role="region" aria-label="Planos" tabIndex={0}>
+          <table role="table" className="sv-records w-full text-left text-sm" data-columns="8">
+            <thead role="rowgroup" className="border-b border-border bg-muted/40 text-muted-foreground">
+              <tr role="row">
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Plano</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Mensal</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Anual</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Restaurantes</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Produtos</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Categorias</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Status</th>
+                <th role="columnheader" scope="col" className="px-5 py-4 text-right font-medium">Ações</th>
+              </tr>
+            </thead>
 
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {modalMode === "view"
-                    ? "Visualize as informações cadastradas."
-                    : "Preencha os dados do plano."}
-                </p>
-              </div>
+            <tbody role="rowgroup" className="divide-y divide-border">
+              {filteredPlans.map((plan) => (
+                <tr role="row" key={plan.id} className="transition hover:bg-accent/50">
+                  <td role="cell" data-label="Plano" className="px-5 py-4">
+                    <div>
+                      <p className="font-medium text-foreground">
+                        {plan.name}
+                      </p>
 
-              <button
-                type="button"
-                onClick={closeModal}
-                className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                <X size={18} />
-              </button>
-            </div>
+                      <p className="text-xs text-muted-foreground">
+                        {plan.description || "Sem descrição"}
+                      </p>
+                    </div>
+                  </td>
 
+                  <td role="cell" data-label="Mensal" className="px-5 py-4 text-muted-foreground">
+                    {formatCurrency(plan.monthly_price)}
+                  </td>
+
+                  <td role="cell" data-label="Anual" className="px-5 py-4 text-muted-foreground">
+                    {formatCurrency(plan.annual_price)}
+                  </td>
+
+                  <td role="cell" data-label="Restaurantes" className="px-5 py-4 text-muted-foreground">
+                    {formatLimit(plan.max_restaurants, "restaurante")}
+                  </td>
+
+                  <td role="cell" data-label="Produtos" className="px-5 py-4 text-muted-foreground">
+                    {formatLimit(plan.max_products, "produto")}
+                  </td>
+
+                  <td role="cell" data-label="Categorias" className="px-5 py-4 text-muted-foreground">
+                    {formatLimit(plan.max_categories, "categoria")}
+                  </td>
+
+                  <td role="cell" data-label="Status" className="px-5 py-4">
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-medium ${getStatusClass(
+                        plan,
+                      )}`}
+                    >
+                      {getPlanStatus(plan)}
+                    </span>
+                  </td>
+
+                  <td role="cell" data-label="Ações" data-actions className="px-5 py-4">
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        aria-label="Ver detalhes do plano" title="Ver detalhes do plano"
+                        onClick={() => openViewModal(plan)}
+                        className="sv-master-icon-action"
+                      >
+                        <Eye size={16} />
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label="Editar plano" title="Editar plano"
+                        onClick={() => openEditModal(plan)}
+                        className="sv-master-icon-action"
+                      >
+                        <Pencil size={16} />
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label="Desativar plano" title="Desativar plano"
+                        onClick={() => handleDisablePlan(plan)}
+                        disabled={actionLoading || !plan.is_active}
+                        className="sv-master-icon-action"
+                      >
+                        <Power size={16} />
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label="Excluir plano" title="Excluir plano"
+                        onClick={() => handleDeletePlan(plan)}
+                        disabled={actionLoading}
+                        className="sv-master-icon-action" data-danger
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+
+              {!loading && filteredPlans.length === 0 && (
+                <tr role="row">
+                  <td role="cell"
+                    colSpan={8}
+                    className="px-5 py-10 text-center text-sm text-muted-foreground"
+                  >
+                    Nenhum plano encontrado.
+                  </td>
+                </tr>
+              )}
+
+              {loading && (
+                <tr role="row">
+                  <td role="cell"
+                    colSpan={8}
+                    className="px-5 py-10 text-center text-sm text-muted-foreground"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 size={16} className="animate-spin" />
+                      Carregando planos...
+                    </span>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-border px-5 py-4">
+          <p className="text-sm text-muted-foreground">
+            Mostrando {filteredPlans.length} de {plans.length} {plans.length === 1 ? "plano" : "planos"}
+          </p>
+
+        </div>
+      </div>
+
+      <Dialog open={modalMode !== null} onOpenChange={(open) => { if (!open) closeModal(); }}>
+        {modalMode && (
+          <MasterDialog
+            title={modalMode === "create" ? "Novo plano" : modalMode === "edit" ? "Editar plano" : "Detalhes do plano"}
+            description={modalMode === "view" ? "Dados cadastrados para este plano." : "Preencha os dados do plano."}
+            busy={saving}
+          >
+            <DialogBody>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="master-planos-1" className="text-sm font-medium text-foreground">
                   Nome do plano *
                 </label>
 
-                <input
+                <input id="master-planos-1"
                   value={formData.name}
                   disabled={modalMode === "view"}
                   onChange={(event) =>
                     updateFormField("name", event.target.value)
                   }
                   placeholder="Ex.: Plano Serviu"
-                  className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-2 w-full"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="master-planos-2" className="text-sm font-medium text-foreground">
                   Descrição
                 </label>
 
-                <textarea
+                <textarea id="master-planos-2"
                   value={formData.description}
                   disabled={modalMode === "view"}
                   onChange={(event) =>
                     updateFormField("description", event.target.value)
                   }
                   placeholder="Descrição do plano"
-                  className="mt-2 min-h-24 w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-2 w-full"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="master-planos-3" className="text-sm font-medium text-foreground">
                   Benefícios apresentados ao cliente (um por linha)
                 </label>
-                <textarea
+                <textarea id="master-planos-3"
                   value={formData.benefits}
                   disabled={modalMode === "view"}
                   onChange={(event) => updateFormField("benefits", event.target.value)}
                   placeholder={"Ex.: Cardápio digital\nLink e QR Code\nSuporte por e-mail"}
                   rows={4}
-                  className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary disabled:opacity-60"
+                  className="mt-2 w-full"
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
                   Apenas benefícios realmente disponíveis. Limites numéricos estão nos campos abaixo.
@@ -702,11 +643,11 @@ export default function MasterPlansPage() {
               </div>
 
               <div>
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="master-planos-4" className="text-sm font-medium text-foreground">
                   Preço mensal *
                 </label>
 
-                <input
+                <input id="master-planos-4"
                   type="text"
                   inputMode="numeric"
                   value={formData.monthly_price}
@@ -718,16 +659,16 @@ export default function MasterPlansPage() {
                     )
                   }
                   placeholder="59,90"
-                  className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-2 w-full"
                 />
               </div>
 
               <div>
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="master-planos-5" className="text-sm font-medium text-foreground">
                   Preço anual *
                 </label>
 
-                <input
+                <input id="master-planos-5"
                   type="text"
                   inputMode="numeric"
                   value={formData.annual_price}
@@ -739,71 +680,71 @@ export default function MasterPlansPage() {
                     )
                   }
                   placeholder="599,90"
-                  className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-2 w-full"
                 />
               </div>
 
               <div>
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="master-planos-6" className="text-sm font-medium text-foreground">
                   Máximo de restaurantes
                 </label>
 
-                <input
+                <input id="master-planos-6"
                   value={formData.max_restaurants}
                   disabled={modalMode === "view"}
                   onChange={(event) =>
                     updateFormField("max_restaurants", event.target.value)
                   }
                   placeholder="Vazio = ilimitado"
-                  className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-2 w-full"
                 />
               </div>
 
               <div>
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="master-planos-7" className="text-sm font-medium text-foreground">
                   Máximo de produtos
                 </label>
 
-                <input
+                <input id="master-planos-7"
                   value={formData.max_products}
                   disabled={modalMode === "view"}
                   onChange={(event) =>
                     updateFormField("max_products", event.target.value)
                   }
                   placeholder="Vazio = ilimitado"
-                  className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-2 w-full"
                 />
               </div>
 
               <div>
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="master-planos-8" className="text-sm font-medium text-foreground">
                   Máximo de categorias
                 </label>
 
-                <input
+                <input id="master-planos-8"
                   value={formData.max_categories}
                   disabled={modalMode === "view"}
                   onChange={(event) =>
                     updateFormField("max_categories", event.target.value)
                   }
                   placeholder="Vazio = ilimitado"
-                  className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-2 w-full"
                 />
               </div>
 
               <div>
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="master-planos-9" className="text-sm font-medium text-foreground">
                   Máximo de usuários
                 </label>
 
-                <input
+                <input id="master-planos-9"
                   value={formData.max_users}
                   disabled={modalMode === "view"}
                   onChange={(event) =>
                     updateFormField("max_users", event.target.value)
                   }
                   placeholder="Vazio = ilimitado"
-                  className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-2 w-full"
                 />
               </div>
 
@@ -826,12 +767,13 @@ export default function MasterPlansPage() {
               )}
             </div>
 
-            <div className="mt-6 flex justify-end gap-3">
+            </DialogBody>
+            <DialogFooter>
               <button
                 type="button"
                 onClick={closeModal}
                 disabled={saving}
-                className="rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+                className="sv-action sv-action-outline"
               >
                 {modalMode === "view" ? "Fechar" : "Cancelar"}
               </button>
@@ -841,16 +783,16 @@ export default function MasterPlansPage() {
                   type="button"
                   onClick={handleSavePlan}
                   disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="sv-action"
                 >
                   {saving && <Loader2 size={16} className="animate-spin" />}
                   {saving ? "Salvando..." : "Salvar plano"}
                 </button>
               )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+            </DialogFooter>
+          </MasterDialog>
+        )}
+      </Dialog>
+    </>
   );
 }

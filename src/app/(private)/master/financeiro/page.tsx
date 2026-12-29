@@ -1,6 +1,11 @@
 "use client";
 
+import { MasterSearch } from "../_components/MasterSearch";
+
+import { MasterDialog } from "../_components/MasterDialog";
+
 import { useFeedback } from "@/context/FeedbackContext";
+import { Dialog, DialogBody, DialogFooter } from "@/components/ui/dialog";
 
 import { useEffect, useMemo, useState } from "react";
 
@@ -15,15 +20,13 @@ import {
   Loader2,
   Plus,
   RefreshCw,
-  Search,
   Trash2,
   Wallet,
   X,
   XCircle,
 } from "lucide-react";
 
-import { MasterSidebar } from "../_components/masterSidebar";
-import { MasterTopbar } from "../_components/masterTopbar";
+import PageHeader from "@/components/PageHeader";
 import { MasterMetricCard } from "../_components/masterMetricCard";
 
 import {
@@ -52,10 +55,10 @@ type ReminderStatusFilter = PaymentReminderStatus | "ALL";
 type MetricsPeriod = "CURRENT_MONTH" | "ALL" | "CUSTOM_MONTH";
 
 const statusStyles: Record<PaymentStatus, string> = {
-  PAID: "bg-green-100 text-green-700",
-  PENDING: "bg-yellow-100 text-yellow-700",
-  OVERDUE: "bg-red-100 text-red-700",
-  CANCELED: "bg-zinc-100 text-zinc-700",
+  PAID: "sv-master-tone-ok",
+  PENDING: "sv-master-tone-warning",
+  OVERDUE: "sv-master-tone-danger",
+  CANCELED: "sv-master-tone-neutral",
 };
 
 const statusLabels: Record<PaymentStatus, string> = {
@@ -71,8 +74,8 @@ const gatewayLabels: Record<PaymentGatewayProvider, string> = {
 };
 
 const gatewayStyles: Record<PaymentGatewayProvider, string> = {
-  MANUAL: "bg-zinc-100 text-zinc-700",
-  ASAAS: "bg-blue-100 text-blue-700",
+  MANUAL: "sv-master-tone-neutral",
+  ASAAS: "sv-master-tone-info",
 };
 
 const metricsPeriodLabels: Record<MetricsPeriod, string> = {
@@ -96,10 +99,10 @@ const reminderStatusLabels: Record<PaymentReminderStatus, string> = {
 };
 
 const reminderStatusStyles: Record<PaymentReminderStatus, string> = {
-  PENDING: "bg-yellow-100 text-yellow-700",
-  SENT: "bg-green-100 text-green-700",
-  FAILED: "bg-red-100 text-red-700",
-  SKIPPED: "bg-zinc-100 text-zinc-700",
+  PENDING: "sv-master-tone-warning",
+  SENT: "sv-master-tone-ok",
+  FAILED: "sv-master-tone-danger",
+  SKIPPED: "sv-master-tone-neutral",
 };
 
 const reminderChannelLabels: Record<PaymentReminderChannel, string> = {
@@ -108,8 +111,8 @@ const reminderChannelLabels: Record<PaymentReminderChannel, string> = {
 };
 
 const reminderChannelStyles: Record<PaymentReminderChannel, string> = {
-  EMAIL: "bg-blue-100 text-blue-700",
-  WHATSAPP: "bg-green-100 text-green-700",
+  EMAIL: "sv-master-tone-info",
+  WHATSAPP: "sv-master-tone-ok",
 };
 
 function formatCurrency(value: number) {
@@ -320,7 +323,8 @@ async function fetchFinanceData() {
 }
 
 export default function MasterFinanceiroPage() {
-  const { confirmAction } = useFeedback();
+  const feedback = useFeedback();
+  const { confirmAction } = feedback;
   const [payments, setPayments] = useState<Payment[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [reminders, setReminders] = useState<PaymentReminder[]>([]);
@@ -337,7 +341,7 @@ export default function MasterFinanceiroPage() {
   const [error, setError] = useState("");
   const [viewPayment, setViewPayment] = useState<Payment | null>(null);
 
-  const [activeTab, setActiveTab] = useState<FinanceTab>("PAYMENTS");
+  const [activeTab] = useState<FinanceTab>("PAYMENTS");
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<PaymentStatusFilter>("ALL");
@@ -654,7 +658,7 @@ export default function MasterFinanceiroPage() {
     const invoiceUrl = getPaymentInvoiceUrl(payment);
 
     if (!invoiceUrl) {
-      alert("Esta fatura ainda não possui link de pagamento.");
+      feedback.warning("Link indisponível", "Esta fatura ainda não possui link de pagamento.");
       return;
     }
 
@@ -665,7 +669,7 @@ export default function MasterFinanceiroPage() {
     const invoiceUrl = getReminderInvoiceUrl(reminder);
 
     if (!invoiceUrl) {
-      alert("Este lembrete não possui link de pagamento.");
+      feedback.warning("Link indisponível", "Este lembrete não possui link de pagamento.");
       return;
     }
 
@@ -673,7 +677,7 @@ export default function MasterFinanceiroPage() {
   }
 
   async function handleGenerateMonthlyPayments() {
-    const confirmed = await confirmAction({title:"Confirmar geração", description:"Deseja gerar as faturas mensais das assinaturas ativas? O sistema não vai duplicar meses que já possuem fatura pendente, paga ou atrasada.", confirmText:"Gerar cobrança", type:"warning"});
+    const confirmed = await confirmAction({title:"Gerar faturas mensais?", description:"Serão geradas faturas para as assinaturas ativas sem fatura pendente, paga ou atrasada no mês.", confirmText:"Gerar faturas", type:"warning"});
 
     if (!confirmed) return;
 
@@ -684,24 +688,22 @@ export default function MasterFinanceiroPage() {
         create_asaas_charges: true,
       });
 
-      alert(
-        [
-          "Geração mensal finalizada.",
+      feedback.show({
+        type: result.asaas_failed_count > 0 ? "warning" : "success",
+        title: result.asaas_failed_count > 0 ? "Geração concluída com pendências" : "Geração mensal concluída",
+        description: [
           `Assinaturas prontas: ${result.total_subscriptions_ready}`,
           `Faturas geradas: ${result.generated_count}`,
-          `Faturas puladas: ${result.skipped_count}`,
+          `Faturas ignoradas: ${result.skipped_count}`,
           `Cobranças Asaas geradas: ${result.asaas_generated_count}`,
           `Cobranças Asaas com erro: ${result.asaas_failed_count}`,
-          `Cobranças Asaas puladas: ${result.asaas_skipped_count}`,
+          `Cobranças Asaas ignoradas: ${result.asaas_skipped_count}`,
         ].join("\n"),
-      );
+      });
 
       await handleRefreshFinanceData();
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Erro ao gerar faturas mensais";
-
-      alert(message);
+      feedback.reportError(err, "gerar as faturas mensais");
     } finally {
       setGenerateMonthlyLoading(false);
     }
@@ -716,19 +718,19 @@ export default function MasterFinanceiroPage() {
     );
 
     if (!selectedSubscription) {
-      alert("Selecione uma assinatura válida.");
+      feedback.warning("Confira os dados", "Selecione uma assinatura válida.");
       return;
     }
 
     const amount = parseCurrencyInput(newPaymentAmount);
 
     if (!amount || Number.isNaN(amount) || amount <= 0) {
-      alert("Informe um valor válido para a fatura.");
+      feedback.warning("Confira os dados", "Informe um valor válido para a fatura.");
       return;
     }
 
     if (!newPaymentDueDate) {
-      alert("Informe a data de vencimento.");
+      feedback.warning("Confira os dados", "Informe a data de vencimento.");
       return;
     }
 
@@ -770,10 +772,7 @@ export default function MasterFinanceiroPage() {
         }
       }
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Erro ao criar fatura";
-
-      alert(message);
+      feedback.reportError(err, "criar a fatura");
     } finally {
       setCreateLoading(false);
     }
@@ -781,11 +780,11 @@ export default function MasterFinanceiroPage() {
 
   async function handleCreateAsaasCharge(payment: Payment) {
     if (!canGenerateAsaasCharge(payment)) {
-      alert("Esta fatura não pode gerar cobrança Asaas.");
+      feedback.warning("Cobrança indisponível", "Não é possível gerar uma cobrança no Asaas para esta fatura.");
       return;
     }
 
-    const confirmed = await confirmAction({title:"Confirmar geração", description:"Deseja gerar uma cobrança no Asaas para esta fatura?", confirmText:"Gerar cobrança", type:"warning"});
+    const confirmed = await confirmAction({title:"Gerar cobrança no Asaas?", description:"Será criada uma cobrança vinculada a esta fatura.", confirmText:"Gerar cobrança", type:"warning"});
 
     if (!confirmed) return;
 
@@ -813,13 +812,10 @@ export default function MasterFinanceiroPage() {
           window.open(invoiceUrl, "_blank", "noopener,noreferrer");
         }
       } else {
-        alert("Cobrança Asaas gerada com sucesso.");
+        feedback.success("Cobrança gerada", "A cobrança foi criada no Asaas.");
       }
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Erro ao gerar cobrança Asaas";
-
-      alert(message);
+      feedback.reportError(err, "gerar a cobrança no Asaas");
     } finally {
       setAsaasChargeLoading(null);
     }
@@ -829,13 +825,13 @@ export default function MasterFinanceiroPage() {
     const gatewayProvider = getPaymentGatewayProvider(payment);
 
     if (gatewayProvider === "ASAAS") {
-      alert(
-        "Faturas Asaas devem ser marcadas como pagas automaticamente pelo webhook do Asaas.",
+      feedback.info("Confirmação automática",
+        "O Asaas confirma o pagamento automaticamente. Não é necessário marcar a fatura como paga.",
       );
       return;
     }
 
-    const confirmed = await confirmAction({title:"Confirmar baixa manual", description:"Deseja marcar esta fatura como paga?", confirmText:"Marcar como paga", type:"warning"});
+    const confirmed = await confirmAction({title:"Marcar fatura como paga?", description:"Confirme apenas se você já recebeu o pagamento.", confirmText:"Marcar como paga", type:"warning"});
 
     if (!confirmed) return;
 
@@ -852,17 +848,14 @@ export default function MasterFinanceiroPage() {
         ),
       );
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Erro ao marcar fatura como paga";
-
-      alert(message);
+      feedback.reportError(err, "marcar a fatura como paga");
     } finally {
       setActionLoading(null);
     }
   }
 
   async function handleCancelPayment(payment: Payment) {
-    const confirmed = await confirmAction({title:"Cancelar fatura?", description:"Deseja cancelar esta fatura? Essa ação não marca como paga.", confirmText:"Cancelar fatura", type:"danger"});
+    const confirmed = await confirmAction({title:"Cancelar fatura?", description:"A fatura será cancelada, sem registro de pagamento.", confirmText:"Cancelar fatura", type:"danger"});
 
     if (!confirmed) return;
 
@@ -879,24 +872,14 @@ export default function MasterFinanceiroPage() {
         ),
       );
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Erro ao cancelar fatura";
-
-      alert(message);
+      feedback.reportError(err, "cancelar a fatura");
     } finally {
       setActionLoading(null);
     }
   }
 
   async function handleDeletePayment(payment: Payment) {
-    const confirmed = await confirmAction({title:"Confirmar exclusão", description:[
-        "Deseja excluir esta fatura do banco de dados?",
-        "",
-        "Atenção:",
-        "- Fatura paga não pode ser excluída.",
-        "- Fatura Asaas precisa estar cancelada antes de excluir.",
-        "- Essa ação remove a fatura e os lembretes vinculados.",
-      ].join("\n"), confirmText:"Excluir", type:"danger"});
+    const confirmed = await confirmAction({title:"Excluir fatura?", description:"A fatura e os lembretes vinculados serão excluídos. Faturas pagas não podem ser excluídas. Para excluir uma fatura do Asaas, cancele-a primeiro.", confirmText:"Excluir", type:"danger"});
 
     if (!confirmed) return;
 
@@ -915,10 +898,7 @@ export default function MasterFinanceiroPage() {
         ),
       );
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Erro ao excluir fatura";
-
-      alert(message);
+      feedback.reportError(err, "excluir a fatura");
     } finally {
       setDeletePaymentLoading(null);
     }
@@ -931,9 +911,9 @@ export default function MasterFinanceiroPage() {
   function handleViewReminder(reminder: PaymentReminder) {
     const invoiceUrl = getReminderInvoiceUrl(reminder);
 
-    alert(
+    feedback.info("Detalhes do lembrete",
       [
-        `Cliente/Dono: ${reminder.owner_name ?? "Não informado"}`,
+        `Cliente: ${reminder.owner_name ?? "Não informado"}`,
         `E-mail do dono: ${reminder.owner_email ?? "-"}`,
         `Destinatário: ${reminder.recipient ?? "-"}`,
         `Canal: ${reminderChannelLabels[reminder.channel]}`,
@@ -949,16 +929,16 @@ export default function MasterFinanceiroPage() {
         `Vencimento: ${reminder.due_date ? formatDate(reminder.due_date) : "-"}`,
         `Status da fatura: ${reminder.payment_status ?? "-"}`,
         `Gateway: ${reminder.gateway_provider ?? "-"}`,
-        `Status Gateway: ${reminder.gateway_status ?? "-"}`,
+        `Status no gateway: ${reminder.gateway_status ?? "-"}`,
         `Assunto: ${reminder.subject ?? "-"}`,
         `Link da fatura: ${invoiceUrl || "-"}`,
-        `Erro: ${reminder.error_message ?? "-"}`,
+        `Erro: ${reminder.error_message ? "Não foi possível enviar o lembrete." : "Nenhum erro registrado."}`,
       ].join("\n"),
     );
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <>
       {viewPayment && (() => {
         const payment = viewPayment;
         const status = getEffectiveStatus(payment);
@@ -976,729 +956,655 @@ export default function MasterFinanceiroPage() {
           ["Status no gateway", payment.gateway_status || "Não informado"],
         ];
         return (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 px-4 py-6 backdrop-blur-[3px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewPayment(null); }}>
-            <section role="dialog" aria-modal="true" aria-labelledby="finance-payment-detail-title" className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-              <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
-                <div>
-                  <h2 id="finance-payment-detail-title" className="text-lg font-semibold text-slate-900">Detalhes da cobrança</h2>
-                  <p className="mt-1 text-sm text-slate-500">Informações registradas no Serviu e recebidas do Asaas.</p>
-                </div>
-                <button type="button" aria-label="Fechar detalhes" onClick={() => setViewPayment(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><X size={18} /></button>
-              </header>
-              <div className="space-y-5 overflow-y-auto px-6 py-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-4">
+          <Dialog open onOpenChange={(open) => { if (!open) setViewPayment(null); }}>
+            <MasterDialog title="Detalhes da cobrança" description="Consulte os dados da cobrança e o status no Asaas.">
+              <DialogBody className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted px-4 py-4">
                   <div>
-                    <p className="text-xs text-slate-500">Valor da cobrança</p>
-                    <p className="mt-1 text-2xl font-bold text-slate-900">{formatCurrency(payment.amount)}</p>
+                    <p className="text-xs text-muted-foreground">Valor da cobrança</p>
+                    <p className="mt-1 sv-metric text-foreground">{formatCurrency(payment.amount)}</p>
                   </div>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[status]}`}>{statusLabels[status]}</span>
                 </div>
                 <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {fields.map(([label, value]) => (
-                    <div key={label} className="min-w-0 rounded-lg border border-slate-100 p-3">
-                      <dt className="text-xs text-slate-500">{label}</dt>
-                      <dd className="mt-1 break-words text-sm font-medium text-slate-900">{value}</dd>
+                    <div key={label} className="min-w-0 rounded-lg border border-border p-3">
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd className="mt-1 break-words text-sm font-medium text-foreground">{value}</dd>
                     </div>
                   ))}
                 </dl>
                 {payment.gateway_payment_id && (
-                  <div className="rounded-lg border border-slate-100 p-3">
-                    <p className="text-xs text-slate-500">ID da cobrança no gateway</p>
-                    <p className="mt-1 break-all font-mono text-xs text-slate-700">{payment.gateway_payment_id}</p>
+                  <div className="rounded-lg border border-border p-3">
+                    <p className="text-xs text-muted-foreground">ID da cobrança no gateway</p>
+                    <p className="mt-1 break-all font-mono text-xs text-foreground">{payment.gateway_payment_id}</p>
                   </div>
                 )}
-                <p className="text-xs text-slate-500">Somente consulta. O status da cobrança e o pagamento inicial do checkout são registros distintos.</p>
-              </div>
-              <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4">
-                <button type="button" onClick={() => setViewPayment(null)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">Fechar</button>
+                <p className="text-xs text-muted-foreground">Somente consulta. O status da cobrança e o pagamento inicial do checkout são registros distintos.</p>
+              </DialogBody>
+              <DialogFooter>
+                <button type="button" onClick={() => setViewPayment(null)} className="sv-action sv-action-outline">Fechar</button>
                 {safeInvoiceUrl && (
-                  <a href={safeInvoiceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><ExternalLink size={15} /> Ver cobrança no Asaas</a>
+                  <a href={safeInvoiceUrl} target="_blank" rel="noopener noreferrer" className="sv-action"><ExternalLink size={15} /> Ver cobrança no Asaas</a>
                 )}
-              </footer>
-            </section>
-          </div>
+              </DialogFooter>
+            </MasterDialog>
+          </Dialog>
         );
       })()}
-      <MasterSidebar />
 
-      <div className="ml-64">
-        <MasterTopbar />
+      <PageHeader
+        title="Financeiro"
+        description="Consulte as cobranças da plataforma. As operações financeiras são feitas no Asaas."
+        actions={
+          <div className="sv-page-actions">
+            <span className="sv-caption">Somente consulta</span>
 
-        <main className="p-8">
-          <div className="mb-8 flex items-start justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold">Financeiro</h1>
+            <button
+              type="button"
+              onClick={handleRefreshFinanceData}
+              disabled={loading}
+              className="sv-action sv-action-outline"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              Atualizar
+            </button>
+          </div>
+        }
+      />
 
-              <p className="text-muted-foreground">
-                Acompanhe as assinaturas e cobranças registradas no Serviu.
-                Operações financeiras são gerenciadas pelo Asaas.
-              </p>
-            </div>
+      {error && (
+        <div role="alert" className="sv-notice-danger flex items-center gap-3">
+          <AlertCircle className="h-5 w-5" />
+          {error}
+        </div>
+      )}
 
-            <div className="flex items-center gap-3">
-              <span className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-                Somente consulta · Cobranças gerenciadas pelo Asaas
-              </span>
-
-              <button
-                type="button"
-                onClick={handleRefreshFinanceData}
-                disabled={loading}
-                className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-4 w-4" />
-                )}
-                Atualizar
-              </button>
-            </div>
+      <div className="mb-5 sv-surface p-4">
+        <div className="sv-master-filters sv-master-finance-filters">
+          <div>
+            <label htmlFor="master-metricsPeriod" className="sv-caption mb-1 block">
+              Período
+            </label>
+            <select id="master-metricsPeriod"
+              value={metricsPeriod}
+              onChange={(event) =>
+                handleMetricsPeriodChange(
+                  event.target.value as MetricsPeriod,
+                )
+              }
+              className="sv-field"
+            >
+              <option value="CURRENT_MONTH">Este mês</option>
+              <option value="ALL">Todos os meses</option>
+              <option value="CUSTOM_MONTH">Mês específico</option>
+            </select>
           </div>
 
-          {error && (
-            <div className="mb-6 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              <AlertCircle className="h-5 w-5" />
-              {error}
+          {metricsPeriod === "CUSTOM_MONTH" && (
+            <div>
+              <label htmlFor="master-selectedMonth" className="sv-caption mb-1 block">
+                Mês
+              </label>
+              <select id="master-selectedMonth"
+                value={selectedMonth}
+                onChange={(event) => {
+                  setSelectedMonth(event.target.value);
+                  setSearchTerm("");
+                  setStatusFilter("ALL");
+                }}
+                disabled={availableMonths.length === 0}
+                className="sv-field"
+              >
+                {availableMonths.length === 0 ? (
+                  <option value="">Nenhum mês disponível</option>
+                ) : (
+                  availableMonths.map((month) => (
+                    <option key={month.value} value={month.value}>
+                      {month.label}
+                    </option>
+                  ))
+                )}
+              </select>
             </div>
           )}
 
-          <div className="mb-5 rounded-xl border border-border bg-card p-4">
-            <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-end 2xl:justify-between">
+          {activeTab === "PAYMENTS" ? (
+            <>
               <div>
-                <p className="text-sm font-medium">Filtros gerais</p>
-
-                <p className="text-xs text-muted-foreground">
-                  Escolha o período e filtre as cobranças registradas no banco.
-                  A contratação inicial do checkout é acompanhada na conta do cliente.
-                </p>
+                <label htmlFor="master-searchTerm" className="sv-caption mb-1 block">
+                  Buscar cobrança
+                </label>
+                <MasterSearch id="master-searchTerm" label="Buscar cobrança" placeholder="Cliente, e-mail, plano…" value={searchTerm} onChange={setSearchTerm} />
               </div>
 
-              <div className="flex flex-wrap items-end gap-3">
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">
-                    Período
-                  </label>
+              <div>
+                <label htmlFor="master-statusFilter" className="sv-caption mb-1 block">
+                  Status
+                </label>
+                <select id="master-statusFilter"
+                  value={statusFilter}
+                  onChange={(event) =>
+                    setStatusFilter(
+                      event.target.value as PaymentStatusFilter,
+                    )
+                  }
+                  className="sv-field"
+                >
+                  <option value="ALL">Todos os status</option>
+                  <option value="PAID">Pago</option>
+                  <option value="PENDING">Pendente</option>
+                  <option value="OVERDUE">Atrasado</option>
+                  <option value="CANCELED">Cancelado</option>
+                </select>
+              </div>
 
-                  <select
-                    value={metricsPeriod}
-                    onChange={(event) =>
-                      handleMetricsPeriodChange(
-                        event.target.value as MetricsPeriod,
-                      )
-                    }
-                    className="h-10 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"
-                  >
-                    <option value="CURRENT_MONTH">Este mês</option>
-                    <option value="ALL">Todos os meses</option>
-                    <option value="CUSTOM_MONTH">Mês específico</option>
-                  </select>
-                </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="sv-action sv-action-outline"
+                >
+                  <X className="h-4 w-4" />
+                  Limpar
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <div>
+                <label htmlFor="master-reminderSearchTerm" className="sv-caption mb-1 block">
+                  Buscar lembrete
+                </label>
+                <MasterSearch id="master-reminderSearchTerm" label="Buscar lembrete" placeholder="Cliente, e-mail, assunto…" value={reminderSearchTerm} onChange={setReminderSearchTerm} />
+              </div>
 
-                {metricsPeriod === "CUSTOM_MONTH" && (
-                  <div>
-                    <label className="mb-1 block text-xs text-muted-foreground">
-                      Mês
-                    </label>
+              <div>
+                <label htmlFor="master-reminderStatusFilter" className="sv-caption mb-1 block">
+                  Status
+                </label>
+                <select id="master-reminderStatusFilter"
+                  value={reminderStatusFilter}
+                  onChange={(event) =>
+                    setReminderStatusFilter(
+                      event.target.value as ReminderStatusFilter,
+                    )
+                  }
+                  className="sv-field"
+                >
+                  <option value="ALL">Todos os status</option>
+                  <option value="PENDING">Pendente</option>
+                  <option value="SENT">Enviado</option>
+                  <option value="FAILED">Falhou</option>
+                  <option value="SKIPPED">Ignorado</option>
+                </select>
+              </div>
 
-                    <select
-                      value={selectedMonth}
-                      onChange={(event) => {
-                        setSelectedMonth(event.target.value);
-                        setSearchTerm("");
-                        setStatusFilter("ALL");
-                      }}
-                      disabled={availableMonths.length === 0}
-                      className="h-10 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {availableMonths.length === 0 ? (
-                        <option value="">Nenhum mês disponível</option>
-                      ) : (
-                        availableMonths.map((month) => (
-                          <option key={month.value} value={month.value}>
-                            {month.label}
-                          </option>
-                        ))
-                      )}
-                    </select>
-                  </div>
-                )}
+              {hasActiveReminderFilters && (
+                <button
+                  type="button"
+                  onClick={clearReminderFilters}
+                  className="sv-action sv-action-outline"
+                >
+                  <X className="h-4 w-4" />
+                  Limpar
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
 
+      <div className="sv-master-metrics grid gap-3 sm:gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <MasterMetricCard
+          title="Receita recorrente mensal"
+          value={formatCurrency(metrics.monthlyRecurringRevenue)}
+          description={`${metrics.activeSubscriptions} ${metrics.activeSubscriptions === 1 ? "assinatura ativa" : "assinaturas ativas"}`}
+          icon={<DollarSign size={24} />}
+        />
+
+        <MasterMetricCard
+          title="Recebido"
+          value={formatCurrency(metrics.received)}
+          description={selectedPeriodLabel}
+          icon={<CheckCircle size={24} />}
+        />
+
+        <MasterMetricCard
+          title="Pendente"
+          value={formatCurrency(metrics.pending)}
+          description={selectedPeriodLabel}
+          icon={<Wallet size={24} />}
+        />
+
+        <MasterMetricCard
+          title="Atrasado"
+          value={formatCurrency(metrics.overdue)}
+          description={selectedPeriodLabel}
+          icon={<XCircle size={24} />}
+        />
+      </div>
+
+      <div className="mt-6 grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="sv-surface">
+          <div className="border-b border-border p-4 sm:p-6">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+              <div>
                 {activeTab === "PAYMENTS" ? (
                   <>
-                    <div>
-                      <label className="mb-1 block text-xs text-muted-foreground">
-                        Buscar cobrança
-                      </label>
+                    <h2 className="sv-section-title">Cobranças</h2>
 
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
-                        <input
-                          value={searchTerm}
-                          onChange={(event) => setSearchTerm(event.target.value)}
-                          placeholder="Cliente, e-mail, plano..."
-                          className="h-10 w-72 rounded-lg border border-border bg-background pl-10 pr-4 text-sm outline-none focus:border-primary"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-xs text-muted-foreground">
-                        Status
-                      </label>
-
-                      <select
-                        value={statusFilter}
-                        onChange={(event) =>
-                          setStatusFilter(
-                            event.target.value as PaymentStatusFilter,
-                          )
-                        }
-                        className="h-10 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"
-                      >
-                        <option value="ALL">Todos os status</option>
-                        <option value="PAID">Pago</option>
-                        <option value="PENDING">Pendente</option>
-                        <option value="OVERDUE">Atrasado</option>
-                        <option value="CANCELED">Cancelado</option>
-                      </select>
-                    </div>
-
-                    {hasActiveFilters && (
-                      <button
-                        type="button"
-                        onClick={clearFilters}
-                        className="flex h-10 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-accent"
-                      >
-                        <X className="h-4 w-4" />
-                        Limpar
-                      </button>
-                    )}
+                    <p className="text-sm text-muted-foreground">
+                      Faturas do período: {selectedPeriodLabel}.
+                    </p>
                   </>
                 ) : (
                   <>
-                    <div>
-                      <label className="mb-1 block text-xs text-muted-foreground">
-                        Buscar lembrete
-                      </label>
+                    <h2 className="sv-section-title">
+                      Histórico de lembretes
+                    </h2>
 
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      Lembretes enviados por e-mail ou WhatsApp.
+                    </p>
+                  </>
+                )}
+              </div>
 
-                        <input
-                          value={reminderSearchTerm}
-                          onChange={(event) =>
-                            setReminderSearchTerm(event.target.value)
-                          }
-                          placeholder="Cliente, e-mail, assunto..."
-                          className="h-10 w-72 rounded-lg border border-border bg-background pl-10 pr-4 text-sm outline-none focus:border-primary"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-xs text-muted-foreground">
-                        Status
-                      </label>
-
-                      <select
-                        value={reminderStatusFilter}
-                        onChange={(event) =>
-                          setReminderStatusFilter(
-                            event.target.value as ReminderStatusFilter,
-                          )
-                        }
-                        className="h-10 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"
-                      >
-                        <option value="ALL">Todos os status</option>
-                        <option value="PENDING">Pendente</option>
-                        <option value="SENT">Enviado</option>
-                        <option value="FAILED">Falhou</option>
-                        <option value="SKIPPED">Ignorado</option>
-                      </select>
-                    </div>
-
-                    {hasActiveReminderFilters && (
-                      <button
-                        type="button"
-                        onClick={clearReminderFilters}
-                        className="flex h-10 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-accent"
-                      >
-                        <X className="h-4 w-4" />
-                        Limpar
-                      </button>
-                    )}
+              <div className="text-sm text-muted-foreground">
+                {activeTab === "PAYMENTS" ? (
+                  <>
+                    Mostrando {filteredPayments.length} de{" "}
+                    {periodPayments.length} {periodPayments.length === 1 ? "fatura" : "faturas"} do período. Total geral:{" "}
+                    {payments.length}.
+                  </>
+                ) : (
+                  <>
+                    Mostrando {filteredReminders.length} de{" "}
+                    {reminders.length} {reminders.length === 1 ? "lembrete" : "lembretes"}.
                   </>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-            <MasterMetricCard
-              title="Receita Mensal"
-              value={formatCurrency(metrics.monthlyRecurringRevenue)}
-              description={`${metrics.activeSubscriptions} assinaturas ativas`}
-              icon={<DollarSign size={24} />}
-            />
+          {activeTab === "PAYMENTS" ? (
+            <div className="sv-master-table-scroll" role="region" aria-label="Cobranças" tabIndex={0}>
+              <table role="table" className="sv-records w-full text-left text-sm" data-columns="9">
+                <thead role="rowgroup" className="border-b border-border bg-muted/40">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Cliente/Dono</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">E-mail</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Restaurantes</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Plano</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Valor</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Vencimento</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Gateway</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Status</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 text-right font-medium">
+                      Ações
+                    </th>
+                  </tr>
+                </thead>
 
-            <MasterMetricCard
-              title="Recebido"
-              value={formatCurrency(metrics.received)}
-              description={selectedPeriodLabel}
-              icon={<CheckCircle size={24} />}
-            />
-
-            <MasterMetricCard
-              title="Pendente"
-              value={formatCurrency(metrics.pending)}
-              description={selectedPeriodLabel}
-              icon={<Wallet size={24} />}
-            />
-
-            <MasterMetricCard
-              title="Atrasado"
-              value={formatCurrency(metrics.overdue)}
-              description={selectedPeriodLabel}
-              icon={<XCircle size={24} />}
-            />
-          </div>
-
-          <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_320px]">
-            <div className="rounded-xl border border-border bg-card">
-              <div className="border-b border-border p-6">
-                <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                  <div>
-                    <div className="mb-4 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("PAYMENTS")}
-                        className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                          activeTab === "PAYMENTS"
-                            ? "bg-primary text-primary-foreground"
-                            : "border border-border hover:bg-accent"
-                        }`}
+                <tbody role="rowgroup" className="divide-y divide-border">
+                  {loading ? (
+                    <tr role="row">
+                      <td role="cell"
+                        colSpan={9}
+                        className="px-5 py-10 text-center text-muted-foreground"
                       >
-                        Cobranças
-                      </button>
+                        <div className="flex items-center justify-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Carregando financeiro...
+                        </div>
+                      </td>
+                    </tr>
+                  ) : filteredPayments.length === 0 ? (
+                    <tr role="row">
+                      <td role="cell"
+                        colSpan={9}
+                        className="px-5 py-10 text-center text-muted-foreground"
+                      >
+                        Nenhuma fatura encontrada neste período/filtro.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredPayments.map((payment) => {
+                      const status = getEffectiveStatus(payment);
+                      const gatewayProvider =
+                        getPaymentGatewayProvider(payment);
+                      const isAsaasPayment = gatewayProvider === "ASAAS";
+                      const invoiceUrl = getPaymentInvoiceUrl(payment);
 
+                      const isPaid = payment.status === "PAID";
+                      const isCanceled = payment.status === "CANCELED";
+                      const isCurrentActionLoading =
+                        actionLoading === payment.id;
+                      const isCurrentAsaasChargeLoading =
+                        asaasChargeLoading === payment.id;
+                      const isCurrentDeletePaymentLoading =
+                        deletePaymentLoading === payment.id;
+                      const isAnyPaymentActionLoading =
+                        isCurrentActionLoading ||
+                        isCurrentAsaasChargeLoading ||
+                        isCurrentDeletePaymentLoading;
 
-                    </div>
-
-                    {activeTab === "PAYMENTS" ? (
-                      <>
-                        <h2 className="text-lg font-semibold">Cobranças</h2>
-
-                        <p className="text-sm text-muted-foreground">
-                          Faturas do período: {selectedPeriodLabel}.
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <h2 className="text-lg font-semibold">
-                          Histórico de lembretes
-                        </h2>
-
-                        <p className="text-sm text-muted-foreground">
-                          Lembretes enviados por e-mail ou WhatsApp.
-                        </p>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="text-sm text-muted-foreground">
-                    {activeTab === "PAYMENTS" ? (
-                      <>
-                        Mostrando {filteredPayments.length} de{" "}
-                        {periodPayments.length} faturas do período. Total geral:{" "}
-                        {payments.length}.
-                      </>
-                    ) : (
-                      <>
-                        Mostrando {filteredReminders.length} de{" "}
-                        {reminders.length} lembrete(s).
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {activeTab === "PAYMENTS" ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-border bg-muted/40">
-                      <tr>
-                        <th className="px-5 py-4 font-medium">Cliente/Dono</th>
-                        <th className="px-5 py-4 font-medium">E-mail</th>
-                        <th className="px-5 py-4 font-medium">Restaurantes</th>
-                        <th className="px-5 py-4 font-medium">Plano</th>
-                        <th className="px-5 py-4 font-medium">Valor</th>
-                        <th className="px-5 py-4 font-medium">Vencimento</th>
-                        <th className="px-5 py-4 font-medium">Gateway</th>
-                        <th className="px-5 py-4 font-medium">Status</th>
-                        <th className="px-5 py-4 text-right font-medium">
-                          Ações
-                        </th>
-                      </tr>
-                    </thead>
-
-                    <tbody className="divide-y divide-border">
-                      {loading ? (
-                        <tr>
-                          <td
-                            colSpan={9}
-                            className="px-5 py-10 text-center text-muted-foreground"
-                          >
-                            <div className="flex items-center justify-center gap-2">
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Carregando financeiro...
-                            </div>
+                      return (
+                        <tr role="row" key={payment.id} className="hover:bg-accent/50">
+                          <td role="cell" data-label="Cliente/Dono" className="px-5 py-4 font-medium">
+                            {payment.owner_name ?? "Cliente não informado"}
                           </td>
-                        </tr>
-                      ) : filteredPayments.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={9}
-                            className="px-5 py-10 text-center text-muted-foreground"
-                          >
-                            Nenhuma fatura encontrada neste período/filtro.
+
+                          <td role="cell" data-label="E-mail" data-wide className="px-5 py-4 text-muted-foreground">
+                            {payment.owner_email ?? "-"}
                           </td>
-                        </tr>
-                      ) : (
-                        filteredPayments.map((payment) => {
-                          const status = getEffectiveStatus(payment);
-                          const gatewayProvider =
-                            getPaymentGatewayProvider(payment);
-                          const isAsaasPayment = gatewayProvider === "ASAAS";
-                          const invoiceUrl = getPaymentInvoiceUrl(payment);
 
-                          const isPaid = payment.status === "PAID";
-                          const isCanceled = payment.status === "CANCELED";
-                          const isCurrentActionLoading =
-                            actionLoading === payment.id;
-                          const isCurrentAsaasChargeLoading =
-                            asaasChargeLoading === payment.id;
-                          const isCurrentDeletePaymentLoading =
-                            deletePaymentLoading === payment.id;
-                          const isAnyPaymentActionLoading =
-                            isCurrentActionLoading ||
-                            isCurrentAsaasChargeLoading ||
-                            isCurrentDeletePaymentLoading;
+                          <td role="cell" data-label="Restaurantes" className="px-5 py-4 text-muted-foreground">
+                            {payment.total_restaurants ?? 0}
+                          </td>
 
-                          return (
-                            <tr key={payment.id} className="hover:bg-accent/50">
-                              <td className="px-5 py-4 font-medium">
-                                {payment.owner_name ?? "Cliente não informado"}
-                              </td>
+                          <td role="cell" data-label="Plano" className="px-5 py-4 text-muted-foreground">
+                            {payment.plan_name ?? "Serviu Completo"}
+                          </td>
 
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {payment.owner_email ?? "-"}
-                              </td>
+                          <td role="cell" data-label="Valor" className="px-5 py-4 text-muted-foreground">
+                            {formatCurrency(payment.amount)}
+                          </td>
 
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {payment.total_restaurants ?? 0}
-                              </td>
+                          <td role="cell" data-label="Vencimento" className="px-5 py-4 text-muted-foreground">
+                            {formatDate(payment.due_date)}
+                          </td>
 
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {payment.plan_name ?? "Serviu Completo"}
-                              </td>
+                          <td role="cell" data-label="Gateway" className="px-5 py-4">
+                            <div className="flex flex-col gap-1">
+                              <span
+                                className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${gatewayStyles[gatewayProvider]}`}
+                              >
+                                {gatewayLabels[gatewayProvider]}
+                              </span>
 
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {formatCurrency(payment.amount)}
-                              </td>
-
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {formatDate(payment.due_date)}
-                              </td>
-
-                              <td className="px-5 py-4">
-                                <div className="flex flex-col gap-1">
-                                  <span
-                                    className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${gatewayStyles[gatewayProvider]}`}
-                                  >
-                                    {gatewayLabels[gatewayProvider]}
-                                  </span>
-
-                                  {payment.gateway_status && (
-                                    <span className="text-xs text-muted-foreground">
-                                      {payment.gateway_status}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-
-                              <td className="px-5 py-4">
-                                <span
-                                  className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyles[status]}`}
-                                >
-                                  {statusLabels[status]}
+                              {payment.gateway_status && (
+                                <span className="text-xs text-muted-foreground">
+                                  {payment.gateway_status}
                                 </span>
-                              </td>
-
-                              <td className="px-5 py-4">
-                                <div className="flex flex-wrap justify-end gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleViewPayment(payment)}
-                                    className="rounded-lg border border-border p-2 hover:bg-accent"
-                                    title="Ver detalhes"
-                                  >
-                                    <Eye size={16} />
-                                  </button>
-
-                                  {invoiceUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenInvoice(payment)}
-                                      className="rounded-lg border border-border p-2 text-blue-700 hover:bg-blue-50"
-                                      title="Abrir fatura Asaas"
-                                    >
-                                      <ExternalLink size={16} />
-                                    </button>
-                                  )}
-
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-border bg-muted/40">
-                      <tr>
-                        <th className="px-5 py-4 font-medium">Cliente</th>
-                        <th className="px-5 py-4 font-medium">Destinatário</th>
-                        <th className="px-5 py-4 font-medium">Canal</th>
-                        <th className="px-5 py-4 font-medium">Tipo</th>
-                        <th className="px-5 py-4 font-medium">Status</th>
-                        <th className="px-5 py-4 font-medium">Fatura</th>
-                        <th className="px-5 py-4 font-medium">Vencimento</th>
-                        <th className="px-5 py-4 font-medium">Enviado em</th>
-                        <th className="px-5 py-4 font-medium">Erro</th>
-                        <th className="px-5 py-4 text-right font-medium">
-                          Ações
-                        </th>
-                      </tr>
-                    </thead>
-
-                    <tbody className="divide-y divide-border">
-                      {loading ? (
-                        <tr>
-                          <td
-                            colSpan={10}
-                            className="px-5 py-10 text-center text-muted-foreground"
-                          >
-                            <div className="flex items-center justify-center gap-2">
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Carregando lembretes...
+                              )}
                             </div>
                           </td>
-                        </tr>
-                      ) : filteredReminders.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={10}
-                            className="px-5 py-10 text-center text-muted-foreground"
-                          >
-                            Nenhum lembrete encontrado.
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredReminders.map((reminder) => {
-                          const invoiceUrl = getReminderInvoiceUrl(reminder);
 
-                          return (
-                            <tr
-                              key={reminder.id}
-                              className="hover:bg-accent/50"
+                          <td role="cell" data-label="Status" className="px-5 py-4">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyles[status]}`}
                             >
-                              <td className="px-5 py-4">
-                                <div className="font-medium">
-                                  {reminder.owner_name ??
-                                    "Cliente não informado"}
-                                </div>
+                              {statusLabels[status]}
+                            </span>
+                          </td>
 
-                                <div className="text-xs text-muted-foreground">
-                                  {reminder.owner_email ?? "-"}
-                                </div>
-                              </td>
+                          <td role="cell" data-label="Ações" data-actions className="px-5 py-4">
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleViewPayment(payment)}
+                                className="sv-master-icon-action"
+                                aria-label="Ver detalhes" title="Ver detalhes"
+                              >
+                                <Eye size={16} />
+                              </button>
 
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {reminder.recipient ?? "-"}
-                              </td>
-
-                              <td className="px-5 py-4">
-                                <span
-                                  className={`rounded-full px-3 py-1 text-xs font-medium ${reminderChannelStyles[reminder.channel]}`}
+                              {invoiceUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenInvoice(payment)}
+                                  className="sv-master-icon-action"
+                                  aria-label="Abrir fatura Asaas" title="Abrir fatura Asaas"
                                 >
-                                  {reminderChannelLabels[reminder.channel]}
-                                </span>
-                              </td>
+                                  <ExternalLink size={16} />
+                                </button>
+                              )}
 
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {reminderTypeLabels[reminder.reminder_type]}
-                              </td>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="sv-master-table-scroll" role="region" aria-label="Histórico de lembretes" tabIndex={0}>
+              <table role="table" className="sv-records w-full text-left text-sm" data-columns="10">
+                <thead role="rowgroup" className="border-b border-border bg-muted/40">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Cliente</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Destinatário</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Canal</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Tipo</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Status</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Fatura</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Vencimento</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Enviado em</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Erro</th>
+                    <th role="columnheader" scope="col" className="px-5 py-4 text-right font-medium">
+                      Ações
+                    </th>
+                  </tr>
+                </thead>
 
-                              <td className="px-5 py-4">
-                                <span
-                                  className={`rounded-full px-3 py-1 text-xs font-medium ${reminderStatusStyles[reminder.status]}`}
+                <tbody role="rowgroup" className="divide-y divide-border">
+                  {loading ? (
+                    <tr role="row">
+                      <td role="cell"
+                        colSpan={10}
+                        className="px-5 py-10 text-center text-muted-foreground"
+                      >
+                        <div className="flex items-center justify-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Carregando lembretes...
+                        </div>
+                      </td>
+                    </tr>
+                  ) : filteredReminders.length === 0 ? (
+                    <tr role="row">
+                      <td role="cell"
+                        colSpan={10}
+                        className="px-5 py-10 text-center text-muted-foreground"
+                      >
+                        Nenhum lembrete encontrado.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredReminders.map((reminder) => {
+                      const invoiceUrl = getReminderInvoiceUrl(reminder);
+
+                      return (
+                        <tr role="row"
+                          key={reminder.id}
+                          className="hover:bg-accent/50"
+                        >
+                          <td role="cell" data-label="Cliente" className="px-5 py-4">
+                            <div className="font-medium">
+                              {reminder.owner_name ??
+                                "Cliente não informado"}
+                            </div>
+
+                            <div className="text-xs text-muted-foreground">
+                              {reminder.owner_email ?? "-"}
+                            </div>
+                          </td>
+
+                          <td role="cell" data-label="Destinatário" data-wide className="px-5 py-4 text-muted-foreground">
+                            {reminder.recipient ?? "-"}
+                          </td>
+
+                          <td role="cell" data-label="Canal" className="px-5 py-4">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-medium ${reminderChannelStyles[reminder.channel]}`}
+                            >
+                              {reminderChannelLabels[reminder.channel]}
+                            </span>
+                          </td>
+
+                          <td role="cell" data-label="Tipo" className="px-5 py-4 text-muted-foreground">
+                            {reminderTypeLabels[reminder.reminder_type]}
+                          </td>
+
+                          <td role="cell" data-label="Status" className="px-5 py-4">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-medium ${reminderStatusStyles[reminder.status]}`}
+                            >
+                              {reminderStatusLabels[reminder.status]}
+                            </span>
+                          </td>
+
+                          <td role="cell" data-label="Fatura" className="px-5 py-4 text-muted-foreground">
+                            {typeof reminder.amount === "number"
+                              ? formatCurrency(reminder.amount)
+                              : "-"}
+                          </td>
+
+                          <td role="cell" data-label="Vencimento" className="px-5 py-4 text-muted-foreground">
+                            {reminder.due_date
+                              ? formatDate(reminder.due_date)
+                              : "-"}
+                          </td>
+
+                          <td role="cell" data-label="Enviado em" className="px-5 py-4 text-muted-foreground">
+                            {formatDateTime(reminder.sent_at)}
+                          </td>
+
+                          <td role="cell" data-label="Erro" data-wide className="max-w-56 truncate px-5 py-4 text-muted-foreground">
+                            {reminder.error_message ?? "-"}
+                          </td>
+
+                          <td role="cell" data-label="Ações" data-actions className="px-5 py-4">
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleViewReminder(reminder)}
+                                className="sv-master-icon-action"
+                                aria-label="Ver detalhes" title="Ver detalhes"
+                              >
+                                <Eye size={16} />
+                              </button>
+
+                              {invoiceUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleOpenReminderInvoice(reminder)
+                                  }
+                                  className="sv-master-icon-action"
+                                  aria-label="Abrir fatura" title="Abrir fatura"
                                 >
-                                  {reminderStatusLabels[reminder.status]}
-                                </span>
-                              </td>
+                                  <ExternalLink size={16} />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
 
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {typeof reminder.amount === "number"
-                                  ? formatCurrency(reminder.amount)
-                                  : "-"}
-                              </td>
+        <div className="sv-surface sv-card">
+          <h2 className="sv-section-title mb-5">Resumo</h2>
 
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {reminder.due_date
-                                  ? formatDate(reminder.due_date)
-                                  : "-"}
-                              </td>
+          <div className="mb-4 rounded-lg border border-border bg-muted/30 p-3">
+            <p className="text-xs text-muted-foreground">
+              Período selecionado
+            </p>
 
-                              <td className="px-5 py-4 text-muted-foreground">
-                                {formatDateTime(reminder.sent_at)}
-                              </td>
+            <p className="text-sm font-semibold">{selectedPeriodLabel}</p>
+          </div>
 
-                              <td className="max-w-56 truncate px-5 py-4 text-muted-foreground">
-                                {reminder.error_message ?? "-"}
-                              </td>
+          <div className="space-y-4">
+            <div className="rounded-lg border border-border p-4">
+              <p className="text-sm text-muted-foreground">Previsto</p>
 
-                              <td className="px-5 py-4">
-                                <div className="flex justify-end gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleViewReminder(reminder)}
-                                    className="rounded-lg border border-border p-2 hover:bg-accent"
-                                    title="Ver detalhes"
-                                  >
-                                    <Eye size={16} />
-                                  </button>
+              <p className="mt-1 sv-metric">
+                {formatCurrency(metrics.expectedRevenue)}
+              </p>
 
-                                  {invoiceUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleOpenReminderInvoice(reminder)
-                                      }
-                                      className="rounded-lg border border-border p-2 text-blue-700 hover:bg-blue-50"
-                                      title="Abrir fatura"
-                                    >
-                                      <ExternalLink size={16} />
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {metrics.validPaymentsCount} {metrics.validPaymentsCount === 1 ? "fatura válida" : "faturas válidas"}
+              </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-6">
-              <h2 className="mb-5 text-lg font-semibold">Resumo</h2>
+            <div className="rounded-lg border border-border p-4">
+              <p className="text-sm text-muted-foreground">Recebido</p>
 
-              <div className="mb-4 rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-xs text-muted-foreground">
-                  Período selecionado
-                </p>
+              <p className="mt-1 sv-metric text-primary">
+                {formatCurrency(metrics.received)}
+              </p>
+            </div>
 
-                <p className="text-sm font-semibold">{selectedPeriodLabel}</p>
-              </div>
+            <div className="rounded-lg border border-border p-4">
+              <p className="text-sm text-muted-foreground">Pendente</p>
 
-              <div className="space-y-4">
-                <div className="rounded-lg border border-border p-4">
-                  <p className="text-sm text-muted-foreground">Previsto</p>
+              <p className="mt-1 sv-metric sv-master-status-warning">
+                {formatCurrency(metrics.pending)}
+              </p>
+            </div>
 
-                  <p className="mt-1 text-2xl font-bold">
-                    {formatCurrency(metrics.expectedRevenue)}
-                  </p>
+            <div className="rounded-lg border border-border p-4">
+              <p className="text-sm text-muted-foreground">Atrasado</p>
 
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {metrics.validPaymentsCount} fatura(s) válida(s)
-                  </p>
-                </div>
+              <p className="mt-1 sv-metric text-sv-danger-text">
+                {formatCurrency(metrics.overdue)}
+              </p>
+            </div>
 
-                <div className="rounded-lg border border-border p-4">
-                  <p className="text-sm text-muted-foreground">Recebido</p>
+            <div className="rounded-lg border border-border p-4">
+              <p className="text-sm text-muted-foreground">
+                Assinaturas ativas
+              </p>
 
-                  <p className="mt-1 text-2xl font-bold text-green-600">
-                    {formatCurrency(metrics.received)}
-                  </p>
-                </div>
+              <p className="mt-1 sv-metric">
+                {metrics.activeSubscriptions}
+              </p>
+            </div>
 
-                <div className="rounded-lg border border-border p-4">
-                  <p className="text-sm text-muted-foreground">Pendente</p>
+            <div className="rounded-lg border border-border p-4">
+              <p className="text-sm text-muted-foreground">
+                Lembretes enviados
+              </p>
 
-                  <p className="mt-1 text-2xl font-bold text-yellow-600">
-                    {formatCurrency(metrics.pending)}
-                  </p>
-                </div>
+              <p className="mt-1 sv-metric">
+                {reminderMetrics.sent}
+              </p>
 
-                <div className="rounded-lg border border-border p-4">
-                  <p className="text-sm text-muted-foreground">Atrasado</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {reminderMetrics.total} {reminderMetrics.total === 1 ? "registro" : "registros"} no histórico
+              </p>
+            </div>
 
-                  <p className="mt-1 text-2xl font-bold text-red-600">
-                    {formatCurrency(metrics.overdue)}
-                  </p>
-                </div>
+            <div className="rounded-lg border border-border p-4">
+              <p className="text-sm text-muted-foreground">
+                Falhas em lembretes
+              </p>
 
-                <div className="rounded-lg border border-border p-4">
-                  <p className="text-sm text-muted-foreground">
-                    Assinaturas ativas
-                  </p>
+              <p className="mt-1 sv-metric text-sv-danger-text">
+                {reminderMetrics.failed}
+              </p>
 
-                  <p className="mt-1 text-2xl font-bold">
-                    {metrics.activeSubscriptions}
-                  </p>
-                </div>
-
-                <div className="rounded-lg border border-border p-4">
-                  <p className="text-sm text-muted-foreground">
-                    Lembretes enviados
-                  </p>
-
-                  <p className="mt-1 text-2xl font-bold">
-                    {reminderMetrics.sent}
-                  </p>
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {reminderMetrics.total} registro(s) no histórico
-                  </p>
-                </div>
-
-                <div className="rounded-lg border border-border p-4">
-                  <p className="text-sm text-muted-foreground">
-                    Falhas em lembretes
-                  </p>
-
-                  <p className="mt-1 text-2xl font-bold text-red-600">
-                    {reminderMetrics.failed}
-                  </p>
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    E-mail: {reminderMetrics.email} · WhatsApp:{" "}
-                    {reminderMetrics.whatsapp}
-                  </p>
-                </div>
-              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                E-mail: {reminderMetrics.email} · WhatsApp:{" "}
+                {reminderMetrics.whatsapp}
+              </p>
             </div>
           </div>
-        </main>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

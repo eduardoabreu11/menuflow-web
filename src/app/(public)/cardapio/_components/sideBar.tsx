@@ -1,79 +1,39 @@
-type Restaurant = {
-  name: string;
-  logo_url: string | null;
-  address: string | null;
-  phone: string | null;
-  whatsapp: string | null;
-};
+"use client";
 
-interface SidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
-  restaurant: Restaurant;
-}
+import { Dialog } from "radix-ui";
+import { Clock, MapPin, MessageCircle, Phone, Store } from "lucide-react";
+import type { MenuRestaurant, MenuTheme } from "@/lib/menuTheme";
+import { MenuClose, MenuImage, MenuOverlay } from "./productCard";
 
-export default function Sidebar({
-  isOpen,
-  onClose,
-  restaurant,
-}: SidebarProps) {
-  if (!isOpen) return null;
-
+export default function Sidebar({ restaurant, theme }: { restaurant: MenuRestaurant; theme: MenuTheme }) {
+  const phone = restaurant.phone?.replace(/\D/g, "");
+  const whatsapp = restaurant.whatsapp?.replace(/\D/g, "");
+  const international = whatsapp && whatsapp.length <= 11 ? "55" + whatsapp : whatsapp;
   return (
-    <div className="fixed inset-0 z-50 flex">
-      <div
-        className="fixed inset-0 bg-black/50"
-        onClick={onClose}
-      />
-
-      <aside className="relative h-full w-80 bg-white p-6 shadow-xl">
-        <button
-          onClick={onClose}
-          className="absolute right-4 top-4 text-2xl text-zinc-600"
-        >
-          ×
-        </button>
-
-        <div className="mt-10 flex flex-col items-center">
-          {restaurant.logo_url ? (
-            <img
-              src={restaurant.logo_url}
-              alt={restaurant.name}
-              className="h-14 w-14 rounded-md object-cover"
-            />
-          ) : (
-            <div className="h-14 w-14 rounded-md bg-zinc-900" />
-          )}
-
-          <h2 className="mt-4 text-center font-bold">
-            {restaurant.name}
-          </h2>
+    <Dialog.Portal>
+      <MenuOverlay />
+      <Dialog.Content className="sv-menu-drawer" aria-describedby={undefined}>
+        <MenuClose />
+        <div className="sv-menu-logo">
+          {restaurant.logo_url ? <MenuImage src={restaurant.logo_url} alt="" /> : <Store size={28} aria-hidden="true" />}
         </div>
-
-        <div className="mt-8 border-t pt-6">
-          <h3 className="font-semibold">
-            Contatos
-          </h3>
-
-          {restaurant.address && (
-            <p className="mt-4 text-sm text-zinc-600">
-              {restaurant.address}
-            </p>
-          )}
-
-          {restaurant.phone && (
-            <p className="mt-3 text-sm text-zinc-600">
-              {restaurant.phone}
-            </p>
-          )}
-
-          {restaurant.whatsapp && (
-            <p className="mt-3 text-sm text-zinc-600">
+        <Dialog.Title style={{ color: theme.restaurantName }}>{restaurant.name}</Dialog.Title>
+        <h3>Contatos e horários</h3>
+        <div className="sv-menu-contacts" style={{ color: theme.restaurantMeta }}>
+          {restaurant.address && <p><MapPin size={18} />{restaurant.address}</p>}
+          {restaurant.phone && <p><Phone size={18} />
+            {phone ? <a href={"tel:" + phone}>{restaurant.phone}</a> : restaurant.phone}
+          </p>}
+          {restaurant.whatsapp && <p><MessageCircle size={18} />
+            {international ? <a href={"https://wa.me/" + international} target="_blank" rel="noopener noreferrer">
               WhatsApp: {restaurant.whatsapp}
-            </p>
-          )}
+            </a> : restaurant.whatsapp}
+          </p>}
+          {restaurant.opening_hours && <p><Clock size={18} />{restaurant.opening_hours}</p>}
+          {!restaurant.address && !restaurant.phone && !restaurant.whatsapp && !restaurant.opening_hours &&
+            <p>O restaurante ainda não informou contatos ou horários.</p>}
         </div>
-      </aside>
-    </div>
+      </Dialog.Content>
+    </Dialog.Portal>
   );
 }

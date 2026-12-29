@@ -107,15 +107,15 @@ export default function HistoricoFinanceiro({ onSummaryChange, refreshKey }: { r
   }), [payments]);
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-8 sm:p-6">
+    <section className="mt-6 sv-surface sv-card sm:mt-8">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+          <h2 className="flex items-center gap-2 sv-section-title">
             <Receipt size={20} className="text-primary" /> Histórico financeiro
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Contratações e mensalidades registradas pelo Serviu.</p>
         </div>
-        <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50">
+        <button type="button" onClick={() => void load()} disabled={loading} className="sv-action sv-action-outline">
           <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Atualizar
         </button>
       </div>
@@ -147,7 +147,7 @@ export default function HistoricoFinanceiro({ onSummaryChange, refreshKey }: { r
             const isPix = payment.entry_type === "PIX_INITIAL" || payment.entry_type === "PIX_MONTHLY";
             const validLink = !loading && verifiedKey===refreshKey && !isPix && payment.payment_url && /^https:\/\//i.test(payment.payment_url) ? payment.payment_url : null;
             return (
-              <div key={payment.id} className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div key={payment.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-foreground">{Number.isFinite(amount) ? money.format(amount) : "Valor indisponível"}</span>

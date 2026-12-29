@@ -1,5 +1,7 @@
 "use client";
 
+import { useFeedback } from "@/context/FeedbackContext";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -11,6 +13,7 @@ import {
 } from "lucide-react";
 
 import AdminSidebar from "../_components/adminSidebar";
+import PageHeader from "@/components/PageHeader";
 import CategoryModal from "../_components/categoryModal";
 
 import ActionDialog from "@/components/ConfirmDialog";
@@ -33,6 +36,7 @@ import {
 } from "@/services/restaurantService";
 
 export default function CategoriesPage() {
+  const feedback = useFeedback();
   const router = useRouter();
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
@@ -79,12 +83,7 @@ export default function CategoriesPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao carregar categorias");
+      feedback.reportError(error, "carregar as categorias");
     } finally {
       setLoading(false);
     }
@@ -115,7 +114,7 @@ export default function CategoriesPage() {
     if (!restaurant) return;
 
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível alterar categorias.");
+      feedback.warning("Restaurante bloqueado", "Não é possível alterar categorias.");
       return;
     }
 
@@ -139,18 +138,13 @@ export default function CategoriesPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao alterar status da categoria");
+      feedback.reportError(error, "alterar o status da categoria");
     }
   }
 
   function handleOpenCreateModal() {
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível criar categorias.");
+      feedback.warning("Restaurante bloqueado", "Não é possível criar categorias.");
       return;
     }
 
@@ -161,7 +155,7 @@ export default function CategoriesPage() {
 
   function handleOpenEditModal(category: Category) {
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível editar categorias.");
+      feedback.warning("Restaurante bloqueado", "Não é possível editar categorias.");
       return;
     }
 
@@ -172,7 +166,7 @@ export default function CategoriesPage() {
 
   function handleOpenDeleteModal(category: Category) {
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível excluir categorias.");
+      feedback.warning("Restaurante bloqueado", "Não é possível excluir categorias.");
       return;
     }
 
@@ -200,12 +194,7 @@ export default function CategoriesPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao excluir categoria");
+      feedback.reportError(error, "excluir a categoria");
     } finally {
       setDeleteLoading(false);
     }
@@ -230,11 +219,11 @@ export default function CategoriesPage() {
 
   if (!restaurant) {
     return (
-      <main className="min-h-screen bg-background">
+      <main className="sv-panel">
         <AdminSidebar />
 
-        <section className="min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
-          <div className="mx-auto w-full max-w-[1600px]">
+        <section className="sv-page">
+          <div className="sv-content">
             <p className="text-sm text-muted-foreground">
               Carregando restaurante...
             </p>
@@ -245,7 +234,7 @@ export default function CategoriesPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background">
+    <main className="sv-panel">
       <AdminSidebar />
 
       <CategoryModal
@@ -260,10 +249,10 @@ export default function CategoriesPage() {
       <ActionDialog
         open={openDeleteModal}
         onOpenChange={setOpenDeleteModal}
-        title="Excluir categoria"
-        description={`Tem certeza que deseja excluir a categoria "${selectedCategory?.name}"? Essa ação não poderá ser desfeita.`}
+        title="Excluir categoria?"
+        description={`Você vai excluir a categoria "${selectedCategory?.name}". Essa ação não pode ser desfeita.`}
         type="danger"
-        confirmText="Excluir"
+        confirmText="Excluir categoria"
         loading={deleteLoading}
         onConfirm={confirmDeleteCategory}
       />
@@ -276,83 +265,74 @@ export default function CategoriesPage() {
         type={actionType}
       />
 
-      <section className="min-w-0 min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
-        <div className="mx-auto w-full max-w-[1600px]">
-        <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-              Categorias
-            </h1>
+      <section className="sv-page">
+        <div className="sv-content">
+          <PageHeader
+            title="Categorias"
+            description={`Organize o cardápio de ${restaurant.name}.`}
+            actions={
+              <Button
+                onClick={handleOpenCreateModal}
+                disabled={restaurantIsBlocked}
+                className="w-full sm:w-auto"
+              >
+                <Plus size={18} />
+                Nova categoria
+              </Button>
+            }
+          />
+          {restaurantIsBlocked && (
+            <p className="sv-notice-danger" role="status">
+              Este restaurante está bloqueado. Você pode visualizar as categorias, mas não pode criar, editar, ativar, desativar ou excluir.
+            </p>
+          )}
 
-            <p className="mt-2 break-words text-sm text-muted-foreground">
-              Organize o cardápio de {restaurant.name}.
+          <div className="mb-5 w-full sm:mb-6 sm:max-w-sm">
+            <div className="relative">
+              <Search
+                size={18}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar categoria..."
+                className="pr-10"
+              />
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <CategoryTable
+              categories={filteredCategories}
+              loading={loading}
+              onEdit={handleOpenEditModal}
+              onDelete={handleOpenDeleteModal}
+              onToggle={handleToggleCategory}
+            />
+          </div>
+
+          <footer className="mt-6 flex flex-col gap-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-center sm:text-left">
+              Mostrando {filteredCategories.length} de {categories.length}{" "}
+              {categories.length === 1 ? "categoria" : "categorias"}
             </p>
 
-            {restaurantIsBlocked && (
-              <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700">
-                Este restaurante está bloqueado. Você pode visualizar as
-                categorias, mas não pode criar, editar, ativar, desativar ou
-                excluir.
-              </p>
-            )}
-          </div>
+            <div className="flex items-center justify-center gap-2 sm:justify-end">
+              <button className="rounded-xl border border-border bg-card p-3 text-muted-foreground hover:bg-accent">
+                <ChevronLeft size={18} />
+              </button>
 
-          <Button
-            onClick={handleOpenCreateModal}
-            disabled={restaurantIsBlocked}
-            className="h-11 w-full rounded-xl bg-primary px-5 text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-          >
-            <Plus size={18} />
-            Nova categoria
-          </Button>
-        </header>
+              <button className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary bg-primary/10 text-primary">
+                1
+              </button>
 
-        <div className="mb-5 w-full sm:mb-6 sm:max-w-sm">
-          <div className="relative">
-            <Search
-              size={18}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar categoria..."
-              className="h-11 rounded-xl border-border bg-card pr-10 text-foreground placeholder:text-muted-foreground"
-            />
-          </div>
-        </div>
-
-        <div className="min-w-0">
-          <CategoryTable
-            categories={filteredCategories}
-            loading={loading}
-            onEdit={handleOpenEditModal}
-            onDelete={handleOpenDeleteModal}
-            onToggle={handleToggleCategory}
-          />
-        </div>
-
-        <footer className="mt-6 flex flex-col gap-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-center sm:text-left">
-            Mostrando {filteredCategories.length} de {categories.length}{" "}
-            categorias
-          </p>
-
-          <div className="flex items-center justify-center gap-2 sm:justify-end">
-            <button className="rounded-xl border border-border bg-card p-3 text-muted-foreground hover:bg-accent">
-              <ChevronLeft size={18} />
-            </button>
-
-            <button className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary bg-primary/10 text-primary">
-              1
-            </button>
-
-            <button className="rounded-xl border border-border bg-card p-3 text-muted-foreground hover:bg-accent">
-              <ChevronRight size={18} />
-            </button>
-          </div>
-        </footer>
+              <button className="rounded-xl border border-border bg-card p-3 text-muted-foreground hover:bg-accent">
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </footer>
         </div>
       </section>
     </main>

@@ -112,7 +112,7 @@ export default function AlterarPagamento({subscriptionId,onChanged,onAvailabilit
   async function confirmCancel(change: Change) {
     if(lock.current) return;
     lock.current=true; setBusy(true);
-    const accepted=await confirmAction({title:change.stage==="REQUESTED"?"Cancelar solicitação?":"Cancelar troca?",description:change.stage==="REQUESTED"?"Cancelar a solicitação de troca?":"Cancelar a troca e voltar ao PIX? A confirmação depende do Asaas.",type:"danger",confirmText:"Confirmar cancelamento"});
+    const accepted=await confirmAction({title:change.stage==="REQUESTED"?"Cancelar solicitação?":"Cancelar troca?",description:change.stage==="REQUESTED"?"A solicitação de troca da forma de pagamento será cancelada.":"A volta ao Pix depende da confirmação do Asaas. Confira a situação antes de pagar.",type:"danger",confirmText:change.stage==="REQUESTED"?"Cancelar solicitação":"Cancelar troca"});
     lock.current=false; setBusy(false);
     if(accepted) await act("cancel",{intentId:change.id});
   }

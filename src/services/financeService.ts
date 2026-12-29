@@ -252,7 +252,7 @@ export async function markPaymentAsPaid(paymentId: string): Promise<Payment> {
 
   if (!response.ok) {
     throw new Error(
-      await getApiErrorMessage(response, "Erro ao marcar fatura como paga"),
+      await getApiErrorMessage(response, "Erro ao marcar a fatura como paga"),
     );
   }
 

@@ -33,9 +33,9 @@ const restaurants = [
 
 export function LatestRestaurantsTable() {
   return (
-    <div className="rounded-xl border border-border bg-card p-6">
+    <div className="sv-surface sv-card">
       <div className="mb-5 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-foreground">
+        <h2 className="sv-section-title">
           Últimos Restaurantes Cadastrados
         </h2>
 
@@ -44,32 +44,32 @@ export function LatestRestaurantsTable() {
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 font-medium">Nome</th>
-              <th className="px-4 py-3 font-medium">Plano</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Cadastro</th>
+      <div className="sv-master-table-scroll rounded-lg border border-border" role="region" aria-label="Restaurantes recentes" tabIndex={0}>
+        <table role="table" className="sv-records w-full text-left text-sm" data-columns="4">
+          <thead role="rowgroup" className="bg-muted/40 text-xs uppercase text-muted-foreground">
+            <tr role="row">
+              <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Nome</th>
+              <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Plano</th>
+              <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Status</th>
+              <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Cadastro</th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-border">
+          <tbody role="rowgroup" className="divide-y divide-border">
             {restaurants.map((restaurant) => (
-              <tr
+              <tr role="row"
                 key={restaurant.name}
                 className="text-muted-foreground transition hover:bg-accent/50"
               >
-                <td className="px-4 py-4 font-medium text-foreground">
+                <td role="cell" data-label="Nome" className="px-4 py-4 font-medium text-foreground">
                   {restaurant.name}
                 </td>
 
-                <td className="px-4 py-4">
+                <td role="cell" data-label="Plano" className="px-4 py-4">
                   {restaurant.plan}
                 </td>
 
-                <td className="px-4 py-4">
+                <td role="cell" data-label="Status" className="px-4 py-4">
                   <span
                     className={`
                       rounded-full px-3 py-1 text-xs font-medium
@@ -84,7 +84,7 @@ export function LatestRestaurantsTable() {
                   </span>
                 </td>
 
-                <td className="px-4 py-4">
+                <td role="cell" data-label="Cadastro" className="px-4 py-4">
                   {restaurant.date}
                 </td>
               </tr>

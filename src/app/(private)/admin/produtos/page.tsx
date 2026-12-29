@@ -1,11 +1,14 @@
 "use client";
 
+import { useFeedback } from "@/context/FeedbackContext";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 
 import AdminSidebar from "../_components/adminSidebar";
+import PageHeader from "@/components/PageHeader";
 import ProductModal from "../_components/productModal";
 
 import ActionDialog from "@/components/ConfirmDialog";
@@ -40,6 +43,7 @@ import {
 } from "@/services/restaurantService";
 
 export default function ProductsPage() {
+  const feedback = useFeedback();
   const router = useRouter();
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
@@ -98,12 +102,7 @@ export default function ProductsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao carregar produtos");
+      feedback.reportError(error, "carregar os produtos");
     } finally {
       setLoading(false);
     }
@@ -117,12 +116,7 @@ export default function ProductsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao carregar categorias");
+      feedback.reportError(error, "carregar as categorias");
     }
   }
 
@@ -166,7 +160,7 @@ export default function ProductsPage() {
 
   function handleCreateProduct() {
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível criar produtos.");
+      feedback.warning("Restaurante bloqueado", "Não é possível criar produtos.");
       return;
     }
 
@@ -177,7 +171,7 @@ export default function ProductsPage() {
 
   function handleEditProduct(product: ProductTableItem) {
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível editar produtos.");
+      feedback.warning("Restaurante bloqueado", "Não é possível editar produtos.");
       return;
     }
 
@@ -190,7 +184,7 @@ export default function ProductsPage() {
     if (!restaurant) return;
 
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível alterar produtos.");
+      feedback.warning("Restaurante bloqueado", "Não é possível alterar produtos.");
       return;
     }
 
@@ -214,18 +208,13 @@ export default function ProductsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao alterar status do produto");
+      feedback.reportError(error, "alterar o status do produto");
     }
   }
 
   function handleOpenDeleteModal(product: ProductTableItem) {
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível excluir produtos.");
+      feedback.warning("Restaurante bloqueado", "Não é possível excluir produtos.");
       return;
     }
 
@@ -253,12 +242,7 @@ export default function ProductsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao excluir produto");
+      feedback.reportError(error, "excluir o produto");
     } finally {
       setDeleteLoading(false);
     }
@@ -286,11 +270,11 @@ export default function ProductsPage() {
 
   if (!restaurant) {
     return (
-      <main className="min-h-screen bg-background">
+      <main className="sv-panel">
         <AdminSidebar />
 
-        <section className="min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
-          <div className="mx-auto w-full max-w-[1600px]">
+        <section className="sv-page">
+          <div className="sv-content">
             <p className="text-sm text-muted-foreground">
               Carregando restaurante...
             </p>
@@ -301,7 +285,7 @@ export default function ProductsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background">
+    <main className="sv-panel">
       <AdminSidebar />
 
       <ProductModal
@@ -317,10 +301,10 @@ export default function ProductsPage() {
       <ActionDialog
         open={openDeleteModal}
         onOpenChange={setOpenDeleteModal}
-        title="Excluir produto"
-        description={`Tem certeza que deseja excluir o produto "${selectedProduct?.name}"? Essa ação não poderá ser desfeita.`}
+        title="Excluir produto?"
+        description={`Você vai excluir o produto "${selectedProduct?.name}". Essa ação não pode ser desfeita.`}
         type="danger"
-        confirmText="Excluir"
+        confirmText="Excluir produto"
         loading={deleteLoading}
         onConfirm={confirmDeleteProduct}
       />
@@ -333,115 +317,106 @@ export default function ProductsPage() {
         type={actionType}
       />
 
-      <section className="min-w-0 min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
-        <div className="mx-auto w-full max-w-[1600px]">
-        <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-              Produtos
-            </h1>
+      <section className="sv-page">
+        <div className="sv-content">
+          <PageHeader
+            title="Produtos"
+            description={`Gerencie os produtos de ${restaurant.name}.`}
+            actions={
+              <Button
+                onClick={handleCreateProduct}
+                disabled={restaurantIsBlocked}
+                className="w-full sm:w-auto"
+              >
+                <Plus size={18} />
+                Novo produto
+              </Button>
+            }
+          />
+          {restaurantIsBlocked && (
+            <p className="sv-notice-danger" role="status">
+              Este restaurante está bloqueado. Você pode visualizar os produtos, mas não pode criar, editar, ativar, desativar ou excluir.
+            </p>
+          )}
 
-            <p className="mt-2 break-words text-sm text-muted-foreground">
-              Gerencie os produtos de {restaurant.name}.
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:mb-6 sm:grid-cols-2 sm:gap-4 xl:grid-cols-[1fr_240px_190px]">
+            <div className="relative">
+              <Search
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar produto..."
+                className="pl-10"
+              />
+            </div>
+
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-full min-w-0 text-foreground">
+                <SelectValue placeholder="Todas as categorias" />
+              </SelectTrigger>
+
+              <SelectContent>
+                <SelectItem value="ALL">Todas as categorias</SelectItem>
+
+                {categories.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {category.emoji ? `${category.emoji} ` : ""}
+                    {category.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <div className="sm:col-span-2 xl:col-span-1">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-full min-w-0 text-foreground">
+                <SelectValue placeholder="Status: Todos" />
+              </SelectTrigger>
+
+              <SelectContent>
+                <SelectItem value="ALL">Status: Todos</SelectItem>
+                <SelectItem value="ACTIVE">Ativos</SelectItem>
+                <SelectItem value="INACTIVE">Inativos</SelectItem>
+              </SelectContent>
+            </Select>
+            </div>
+          </div>
+
+          <div className="min-w-0">
+          <ProductTable
+            products={filteredProducts}
+            loading={loading}
+            getCategoryName={getCategoryName}
+            formatPrice={formatPrice}
+            onEdit={handleEditProduct}
+            onDelete={handleOpenDeleteModal}
+            onToggle={handleToggleProduct}
+          />
+          </div>
+
+          <footer className="mt-6 flex flex-col gap-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-center sm:text-left">
+              Mostrando {filteredProducts.length} de {products.length} {products.length === 1 ? "produto" : "produtos"}
             </p>
 
-            {restaurantIsBlocked && (
-              <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700">
-                Este restaurante está bloqueado. Você pode visualizar os
-                produtos, mas não pode criar, editar, ativar, desativar ou
-                excluir.
-              </p>
-            )}
-          </div>
+            <div className="flex items-center justify-center gap-2 sm:justify-end">
+              <button className="rounded-xl border border-border bg-card p-3 text-muted-foreground hover:bg-accent">
+                <ChevronLeft size={18} />
+              </button>
 
-          <Button
-            onClick={handleCreateProduct}
-            disabled={restaurantIsBlocked}
-            className="h-11 w-full rounded-xl bg-primary px-5 text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-          >
-            <Plus size={18} />
-            Novo produto
-          </Button>
-        </header>
+              <button className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary bg-primary/10 text-primary">
+                1
+              </button>
 
-        <div className="mb-5 grid grid-cols-1 gap-3 sm:mb-6 sm:grid-cols-2 sm:gap-4 xl:grid-cols-[1fr_240px_190px]">
-          <div className="relative">
-            <Search
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar produto..."
-              className="h-11 rounded-xl border-border bg-card pl-10 text-foreground placeholder:text-muted-foreground"
-            />
-          </div>
-
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-11 rounded-xl border-border bg-card text-muted-foreground">
-              <SelectValue placeholder="Todas as categorias" />
-            </SelectTrigger>
-
-            <SelectContent>
-              <SelectItem value="ALL">Todas as categorias</SelectItem>
-
-              {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>
-                  {category.emoji ? `${category.emoji} ` : ""}
-                  {category.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <div className="sm:col-span-2 xl:col-span-1">
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-11 rounded-xl border-border bg-card text-muted-foreground">
-              <SelectValue placeholder="Status: Todos" />
-            </SelectTrigger>
-
-            <SelectContent>
-              <SelectItem value="ALL">Status: Todos</SelectItem>
-              <SelectItem value="ACTIVE">Ativos</SelectItem>
-              <SelectItem value="INACTIVE">Inativos</SelectItem>
-            </SelectContent>
-          </Select>
-          </div>
-        </div>
-
-        <div className="min-w-0">
-        <ProductTable
-          products={filteredProducts}
-          loading={loading}
-          getCategoryName={getCategoryName}
-          formatPrice={formatPrice}
-          onEdit={handleEditProduct}
-          onDelete={handleOpenDeleteModal}
-          onToggle={handleToggleProduct}
-        />
-        </div>
-
-        <footer className="mt-6 flex flex-col gap-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-center sm:text-left">
-            Mostrando {filteredProducts.length} de {products.length} produtos
-          </p>
-
-          <div className="flex items-center justify-center gap-2 sm:justify-end">
-            <button className="rounded-xl border border-border bg-card p-3 text-muted-foreground hover:bg-accent">
-              <ChevronLeft size={18} />
-            </button>
-
-            <button className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary bg-primary/10 text-primary">
-              1
-            </button>
-
-            <button className="rounded-xl border border-border bg-card p-3 text-muted-foreground hover:bg-accent">
-              <ChevronRight size={18} />
-            </button>
-          </div>
-        </footer>
+              <button className="rounded-xl border border-border bg-card p-3 text-muted-foreground hover:bg-accent">
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </footer>
         </div>
       </section>
     </main>

@@ -14,14 +14,14 @@ export function MasterDashboardCard({
   description,
 }: MasterDashboardCardProps) {
   return (
-    <div className="rounded-xl border border-border bg-card p-5 transition-all hover:shadow-sm">
+    <div className="sv-surface p-5 transition-all hover:shadow-sm">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-sm text-muted-foreground">
             {title}
           </p>
 
-          <h3 className="mt-2 text-3xl font-bold text-foreground">
+          <h3 className="mt-1 sv-metric">
             {value}
           </h3>
 

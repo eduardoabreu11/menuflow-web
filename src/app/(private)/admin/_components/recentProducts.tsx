@@ -33,19 +33,19 @@ export default function RecentProducts({
   return (
     <section className="mt-6 min-w-0 sm:mt-8">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-bold text-card-foreground sm:text-xl">
+        <h2 className="sv-section-title">
           Últimos produtos cadastrados
         </h2>
 
         <Link
           href="/admin/produtos"
-          className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-border px-4 text-sm font-medium text-muted-foreground transition hover:bg-accent hover:text-accent-foreground sm:w-auto"
+          className="sv-action sv-action-outline w-full sm:w-auto"
         >
           Ver todos
         </Link>
       </div>
 
-      <div className="min-w-0 overflow-x-auto rounded-2xl">
+      <div className="min-w-0 rounded-2xl">
         <ProductTable
           products={products}
           loading={loading}

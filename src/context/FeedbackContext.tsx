@@ -27,7 +27,6 @@ type FeedbackOptions = {
   title?: string;
   description: string;
   closeText?: string;
-  onClose?: () => void;
 };
 
 type ConfirmationOptions = { title: string; description: string; confirmText?: string; type?: FeedbackType; };
@@ -41,10 +40,8 @@ type FeedbackContextData = {
     description: string,
   ) => void;
 
-  error: (
-    title: string,
-    description: string,
-  ) => void;
+  error: (title: string, description: string) => void;
+  reportError: (cause: unknown, action: string) => void;
 
   warning: (
     title: string,
@@ -58,62 +55,18 @@ type FeedbackContextData = {
 };
 
 type FeedbackState = {
+  scope: string;
   open: boolean;
   type: FeedbackType;
   title: string;
   description: string;
   closeText: string;
-  onClose?: () => void;
 };
 
 const FeedbackContext =
   createContext<FeedbackContextData | null>(
     null,
   );
-
-function detectAlertType(
-  message: string,
-): FeedbackType {
-  const normalized =
-    message.toLowerCase();
-
-  if (
-    normalized.includes("erro") ||
-    normalized.includes("falha") ||
-    normalized.includes(
-      "não foi possível",
-    )
-  ) {
-    return "error";
-  }
-
-  if (
-    normalized.includes("bloqueado") ||
-    normalized.includes("selecione") ||
-    normalized.includes("informe") ||
-    normalized.includes("obrigatório") ||
-    normalized.includes("inválido") ||
-    normalized.includes("expirou") ||
-    normalized.includes(
-      "não autenticado",
-    )
-  ) {
-    return "warning";
-  }
-
-  if (
-    normalized.includes("sucesso") ||
-    normalized.includes("salvo") ||
-    normalized.includes("atualizado") ||
-    normalized.includes("criado") ||
-    normalized.includes("cadastrado") ||
-    normalized.includes("ativado")
-  ) {
-    return "success";
-  }
-
-  return "info";
-}
 
 function getAutomaticTitle(
   type: FeedbackType,
@@ -137,6 +90,7 @@ function getAutomaticTitle(
 }
 
 const INITIAL_STATE: FeedbackState = {
+  scope: "",
   open: false,
   type: "info",
   title: "",
@@ -184,20 +138,19 @@ export function FeedbackProvider({
         options.type ?? "info";
 
       setFeedback({
+        scope,
         open: true,
         type,
         title:
           options.title ??
           getAutomaticTitle(type),
-        description:
-          options.description,
+        description: options.description.trim() || "Tente novamente em instantes.",
         closeText:
           options.closeText ??
           "Entendi",
-        onClose: options.onClose,
       });
     },
-    [],
+    [scope],
   );
 
   const success = useCallback(
@@ -228,6 +181,14 @@ export function FeedbackProvider({
     [show],
   );
 
+  const reportError = useCallback((cause: unknown, action: string) => {
+    const message = cause instanceof Error && !(cause instanceof TypeError || cause instanceof SyntaxError) ? cause.message.trim() : "";
+    const title = "Não foi possível " + action;
+    const fallback = "Tente novamente em instantes.";
+    const detail = message && message !== title && message !== title + "." ? message : fallback;
+    show({ type: "error", title, description: detail });
+  }, [show]);
+
   const warning = useCallback(
     (
       title: string,
@@ -256,45 +217,6 @@ export function FeedbackProvider({
     [show],
   );
 
-  /*
-   * INTERCEPTA TODOS OS alert() ANTIGOS.
-   *
-   * Assim os 174 alert() existentes
-   * deixam de abrir o alerta do navegador
-   * imediatamente.
-   */
-  useEffect(() => {
-    const originalAlert =
-      window.alert;
-
-    window.alert = (
-      message?: unknown,
-    ) => {
-      const description =
-        String(
-          message ??
-            "Ocorreu uma situação inesperada.",
-        );
-
-      const type =
-        detectAlertType(description);
-
-      const billingBlocked = /assinatura|contrat(e|ar) um plano|limite do plano|conclua o pagamento/i.test(description);
-      show({
-        type: billingBlocked ? "warning" : type,
-        title: billingBlocked ? "Acesso limitado pelo plano" : getAutomaticTitle(type),
-        description,
-        closeText: billingBlocked ? "Ir para Assinatura" : "Entendi",
-        onClose: billingBlocked ? () => { window.location.assign("/admin/assinatura"); } : undefined,
-      });
-    };
-
-    return () => {
-      window.alert =
-        originalAlert;
-    };
-  }, [show]);
-
   function handleOpenChange(
     open: boolean,
   ) {
@@ -302,15 +224,11 @@ export function FeedbackProvider({
       return;
     }
 
-    const callback =
-      feedback.onClose;
-
     setFeedback((current) => ({
       ...current,
       open: false,
     }));
 
-    callback?.();
   }
 
   const value = useMemo(
@@ -319,6 +237,7 @@ export function FeedbackProvider({
       confirmAction,
       success,
       error,
+      reportError,
       warning,
       info,
     }),
@@ -327,6 +246,7 @@ export function FeedbackProvider({
       confirmAction,
       success,
       error,
+      reportError,
       warning,
       info,
     ],
@@ -339,7 +259,7 @@ export function FeedbackProvider({
       {children}
 
       <ConfirmDialog
-        open={feedback.open && !confirmation}
+        open={feedback.open && feedback.scope === scope && !confirmation}
         onOpenChange={
           handleOpenChange
         }

@@ -1,62 +1,42 @@
-type Restaurant = {
-  name: string;
-  description: string | null;
-  logo_url: string | null;
-  whatsapp: string | null;
-  phone: string | null;
-  address: string | null;
-  opening_hours: string | null;
-};
+"use client";
 
-interface RestaurantInfoProps {
-  restaurant: Restaurant;
-}
+import { useFeedback } from "@/context/FeedbackContext";
+import { Clock, MapPin, Share2, Store } from "lucide-react";
+import type { MenuRestaurant, MenuTheme } from "@/lib/menuTheme";
+import { MenuImage } from "./productCard";
 
-export default function RestaurantInfo({ restaurant }: RestaurantInfoProps) {
+export default function RestaurantInfo({ restaurant, theme }: { restaurant: MenuRestaurant; theme: MenuTheme }) {
+  const feedback = useFeedback();
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: restaurant.name, text: restaurant.description ?? "", url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      feedback.success("Link copiado", "Cole o link onde quiser compartilhar o cardápio.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      feedback.error("Não foi possível compartilhar", "Copie o endereço do cardápio na barra do navegador.");
+    }
+  }
   return (
-    <section className="mx-auto flex max-w-6xl items-center justify-between border-b px-4 py-4">
-      <div className="flex items-center gap-4">
-        {restaurant.logo_url ? (
-          <img
-            src={restaurant.logo_url}
-            alt={restaurant.name}
-            className="h-12 w-12 rounded-md object-cover"
-          />
-        ) : (
-          <div className="h-12 w-12 rounded-md bg-zinc-900" />
-        )}
-
-        <div>
-          <h1 className="text-lg font-medium">{restaurant.name}</h1>
-
-          {restaurant.description && (
-            <p className="text-sm text-slate-500">{restaurant.description}</p>
-          )}
+    <section className="sv-menu-info" style={{ backgroundColor: theme.restaurantBackground }}>
+      <div className="sv-menu-identity">
+        <div className="sv-menu-logo">
+          {restaurant.logo_url ? <MenuImage src={restaurant.logo_url} alt="" /> : <Store size={28} aria-hidden="true" />}
         </div>
+        <button className="sv-menu-icon" type="button" onClick={share} aria-label="Compartilhar cardápio">
+          <Share2 size={19} aria-hidden="true" />
+        </button>
       </div>
-
-      <button
-        onClick={async () => {
-          const url = window.location.href;
-
-          if (navigator.share) {
-            await navigator.share({
-              title: restaurant.name,
-              text: restaurant.description ?? "",
-              url,
-            });
-
-            return;
-          }
-
-          await navigator.clipboard.writeText(url);
-
-          alert("Link copiado!");
-        }}
-        className="text-2xl text-slate-500"
-      >
-        ⤴
-      </button>
+      <h1 style={{ color: theme.restaurantName }}>{restaurant.name}</h1>
+      {restaurant.description && <p style={{ color: theme.restaurantDescription }}>{restaurant.description}</p>}
+      <div className="sv-menu-meta" style={{ color: theme.restaurantMeta }}>
+        {restaurant.address && <span><MapPin size={16} aria-hidden="true" />{restaurant.address}</span>}
+        {restaurant.opening_hours && <span><Clock size={16} aria-hidden="true" />{restaurant.opening_hours}</span>}
+      </div>
     </section>
   );
 }

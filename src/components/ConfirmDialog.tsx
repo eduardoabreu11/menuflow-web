@@ -2,6 +2,7 @@
 
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -38,44 +39,12 @@ type ConfirmDialogProps = {
   onConfirm?: () => void | Promise<void>;
 };
 
-const TYPE_CONFIG: Record<
-  ConfirmDialogType,
-  {
-    icon: typeof CheckCircle2;
-    iconClassName: string;
-    iconWrapperClassName: string;
-  }
-> = {
-  success: {
-    icon: CheckCircle2,
-    iconClassName: "text-emerald-600",
-    iconWrapperClassName:
-      "bg-emerald-50 ring-1 ring-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20",
-  },
-  error: {
-    icon: AlertCircle,
-    iconClassName: "text-red-600",
-    iconWrapperClassName:
-      "bg-red-50 ring-1 ring-red-100 dark:bg-red-500/10 dark:ring-red-500/20",
-  },
-  warning: {
-    icon: TriangleAlert,
-    iconClassName: "text-amber-600",
-    iconWrapperClassName:
-      "bg-amber-50 ring-1 ring-amber-100 dark:bg-amber-500/10 dark:ring-amber-500/20",
-  },
-  info: {
-    icon: Info,
-    iconClassName: "text-primary",
-    iconWrapperClassName:
-      "bg-primary/10 ring-1 ring-primary/15",
-  },
-  danger: {
-    icon: Trash2,
-    iconClassName: "text-red-600",
-    iconWrapperClassName:
-      "bg-red-50 ring-1 ring-red-100 dark:bg-red-500/10 dark:ring-red-500/20",
-  },
+const icons = {
+  success: CheckCircle2,
+  error: AlertCircle,
+  warning: TriangleAlert,
+  info: Info,
+  danger: Trash2,
 };
 
 export default function ConfirmDialog({
@@ -92,8 +61,7 @@ export default function ConfirmDialog({
 }: ConfirmDialogProps) {
   const hasConfirmAction = Boolean(onConfirm);
   const isDanger = type === "danger";
-  const config = TYPE_CONFIG[type];
-  const Icon = config.icon;
+  const Icon = icons[type];
 
   async function handleConfirm() {
     if (!onConfirm) {
@@ -112,63 +80,52 @@ export default function ConfirmDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <DialogContent overlayClassName="z-[200] bg-black/40" showCloseButton={!loading} className="z-[201] w-[calc(100%-2rem)] max-w-[430px] rounded-3xl border-border/70 bg-background p-0 shadow-2xl sm:w-full">
-        <div className="px-6 pb-6 pt-7 sm:px-7 sm:pb-7 sm:pt-8">
-          <DialogHeader className="space-y-0 text-center">
-            <div
-              className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl ${config.iconWrapperClassName}`}
-            >
-              <Icon
-                className={`h-8 w-8 ${config.iconClassName}`}
-                strokeWidth={2}
-              />
-            </div>
-
-            <DialogTitle className="text-center text-xl font-semibold tracking-tight text-foreground">
-              {title}
-            </DialogTitle>
+      <DialogContent
+        width="compact"
+        data-feedback={type}
+        overlayClassName="z-[200]"
+        className="z-[201]"
+        showCloseButton={!loading}
+        onOpenAutoFocus={(event) => {
+          const container = event.currentTarget ?? event.target;
+          const first = container instanceof HTMLElement
+            ? container.querySelector<HTMLButtonElement>('[data-slot="dialog-footer"] button:not(:disabled)')
+            : null;
+          if (first) { event.preventDefault(); first.focus(); }
+        }}
+        onEscapeKeyDown={(event) => { if (loading) event.preventDefault(); }}
+        onPointerDownOutside={(event) => { if (loading) event.preventDefault(); }}
+      >
+        <DialogBody className="text-center">
+          <DialogHeader>
+            <span className="sv-feedback-icon mx-auto mb-2 grid size-12 place-items-center rounded-2xl" aria-hidden="true">
+              <Icon size={24} />
+            </span>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription className="whitespace-pre-line leading-6">
+              {description}
+            </DialogDescription>
           </DialogHeader>
-
-          <DialogDescription className="mx-auto mt-3 max-w-[340px] whitespace-pre-line text-center text-sm leading-6 text-muted-foreground">
-            {description}
-          </DialogDescription>
-
-          <DialogFooter className="mt-7 gap-2 sm:flex-row sm:justify-center">
-            {hasConfirmAction ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={loading}
-                  onClick={() => onOpenChange(false)}
-                  className="h-11 min-w-[130px] rounded-xl"
-                >
-                  {cancelText}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant={isDanger ? "destructive" : "default"}
-                  disabled={loading}
-                  onClick={handleConfirm}
-                  className={`h-11 min-w-[130px] rounded-xl ${isDanger ? "bg-red-600 text-white hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-700" : ""}`}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Aguarde...
-                    </>
-                  ) : (
-                    confirmText
-                  )}
-                </Button>
-              </>
-            ) : (
+        </DialogBody>
+        <DialogFooter className="sm:justify-center">
+          {hasConfirmAction ? (
+            <>
               <Button
                 type="button"
+                variant="outline"
                 disabled={loading}
                 onClick={() => onOpenChange(false)}
-                className="h-11 w-full rounded-xl"
+                className="sm:flex-1"
+              >
+                {cancelText}
+              </Button>
+
+              <Button
+                type="button"
+                variant={isDanger ? "destructive" : "default"}
+                disabled={loading}
+                onClick={handleConfirm}
+                className="sm:flex-1"
               >
                 {loading ? (
                   <>
@@ -176,12 +133,28 @@ export default function ConfirmDialog({
                     Aguarde...
                   </>
                 ) : (
-                  closeText
+                  confirmText
                 )}
               </Button>
-            )}
-          </DialogFooter>
-        </div>
+            </>
+          ) : (
+            <Button
+              type="button"
+              disabled={loading}
+              onClick={() => onOpenChange(false)}
+              className="w-full"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Aguarde...
+                </>
+              ) : (
+                closeText
+              )}
+            </Button>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

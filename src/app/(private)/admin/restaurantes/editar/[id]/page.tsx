@@ -122,13 +122,13 @@ export default function EditarRestaurantePage() {
         onChange={event => setField(key, event.target.value)}
         placeholder={placeholder}
         disabled={saving}
-        className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
+        className="sv-field"
       />
     </label>
   );
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 md:px-8">
+    <main className="sv-panel mx-auto w-full max-w-4xl space-y-6 px-4 py-8 md:px-8">
       <Link href="/admin/restaurantes" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
         <ArrowLeft size={16} /> Voltar para Meus Restaurantes
       </Link>
@@ -136,17 +136,17 @@ export default function EditarRestaurantePage() {
       <div className="flex items-center gap-3">
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Store size={22} /></div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Editar restaurante</h1>
-          <p className="text-sm text-muted-foreground">Atualize as informações do estabelecimento.</p>
+          <h1 className="sv-page-title">Editar restaurante</h1>
+          <p className="sv-page-description">Atualize as informações do estabelecimento.</p>
         </div>
       </div>
 
       {loading ? (
         <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /> Carregando...</div>
       ) : !restaurant ? (
-        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error || "Restaurante não encontrado."}</p>
+        <p role="alert" className="sv-notice-danger">{error || "Restaurante não encontrado."}</p>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm md:p-7">
+        <form onSubmit={handleSubmit} className="space-y-6 sv-surface sv-card">
           <div className="grid gap-5 sm:grid-cols-2">
             {textField("Nome do restaurante *", "name", "Nome do estabelecimento")}
             {textField("Slug do cardápio *", "slug", "meu-restaurante")}
@@ -171,8 +171,8 @@ export default function EditarRestaurantePage() {
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           {success && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-700">{success}</p>}
           <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-5">
-            <Link href="/admin/restaurantes" className="inline-flex h-11 items-center rounded-xl border border-border px-5 text-sm font-medium hover:bg-muted">Cancelar</Link>
-            <button type="submit" disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">
+            <Link href="/admin/restaurantes" className="sv-action sv-action-outline">Cancelar</Link>
+            <button type="submit" disabled={saving} className="sv-action">
               {saving ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
               {saving ? "Salvando..." : "Salvar alterações"}
             </button>

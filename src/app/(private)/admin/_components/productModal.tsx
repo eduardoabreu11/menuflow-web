@@ -1,17 +1,22 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
-import { ImagePlus, Loader2, Upload, Video, X } from "lucide-react";
+import { useFeedback } from "@/context/FeedbackContext";
+import { useId, useRef, useState, type ChangeEvent } from "react";
+import { CalendarDays, ChevronDown, ImagePlus, Loader2, AlignLeft, Upload, Video, X } from "lucide-react";
 
 import {
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogFooter,
+
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 
 import { Button } from "@/components/ui/button";
+import WeekdayPicker, { ALL_WEEKDAYS } from "./WeekdayPicker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,19 +53,6 @@ type ProductModalProps = {
 };
 
 type ProductModalContentProps = Omit<ProductModalProps, "open">;
-
-const WEEKDAYS = [
-  { value: 0, label: "Domingo", short: "Dom" },
-  { value: 1, label: "Segunda-feira", short: "Seg" },
-  { value: 2, label: "Terça-feira", short: "Ter" },
-  { value: 3, label: "Quarta-feira", short: "Qua" },
-  { value: 4, label: "Quinta-feira", short: "Qui" },
-  { value: 5, label: "Sexta-feira", short: "Sex" },
-  { value: 6, label: "Sábado", short: "Sáb" },
-];
-
-const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
-
 
 function normalizeMoney(value: string | number) {
   const raw = String(value ?? "")
@@ -118,7 +110,12 @@ function ProductModalContent({
   onOpenChange,
   onSuccess,
 }: ProductModalContentProps) {
+  const feedback = useFeedback();
   const isCreate = mode === "create";
+  const sectionId = useId();
+  const [section, setSection] = useState<"days" | "description" | "image" | "video" | null>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(product?.name ?? "");
   const [categoryId, setCategoryId] = useState(product?.category_id ?? "");
@@ -143,6 +140,18 @@ function ProductModalContent({
   const [videoUploading, setVideoUploading] = useState(false);
 
   const isUploading = imageUploading || videoUploading;
+  const busy = loading || isUploading;
+  const options = [
+    {
+      key: "days", label: "Dias da semana", icon: CalendarDays,
+      summary: availableWeekdays.length === 7 ? "Todos os dias" :
+        availableWeekdays.length === 0 ? "Selecione os dias" :
+        availableWeekdays.length === 1 ? "1 dia" : `${availableWeekdays.length} dias`,
+    },
+    { key: "description", label: "Descrição", icon: AlignLeft, summary: description.trim() ? "Preenchida" : "Opcional" },
+    { key: "image", label: "Imagem", icon: ImagePlus, summary: imageUploading ? "Enviando…" : imageUrl ? "Adicionada" : "Opcional" },
+    { key: "video", label: "Vídeo", icon: Video, summary: videoUploading ? "Enviando…" : videoUrl ? "Adicionado" : "Opcional" },
+  ] as const;
 
   function getNormalizedPrice() {
     return normalizeMoney(price);
@@ -154,7 +163,7 @@ function ProductModalContent({
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      alert("Envie apenas arquivos de imagem.");
+      feedback.warning("Arquivo inválido", "Envie apenas arquivos de imagem.");
       event.target.value = "";
       return;
     }
@@ -163,7 +172,7 @@ function ProductModalContent({
     const maxSizeInBytes = maxSizeInMB * 1024 * 1024;
 
     if (file.size > maxSizeInBytes) {
-      alert(`A imagem deve ter no máximo ${maxSizeInMB}MB.`);
+      feedback.warning("Arquivo inválido", `A imagem deve ter no máximo ${maxSizeInMB} MB.`);
       event.target.value = "";
       return;
     }
@@ -180,12 +189,7 @@ function ProductModalContent({
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao fazer upload da imagem");
+      feedback.reportError(error, "enviar a imagem");
     } finally {
       setImageUploading(false);
       event.target.value = "";
@@ -198,7 +202,7 @@ function ProductModalContent({
     if (!file) return;
 
     if (!file.type.startsWith("video/")) {
-      alert("Envie apenas arquivos de vídeo.");
+      feedback.warning("Arquivo inválido", "Envie apenas arquivos de vídeo.");
       event.target.value = "";
       return;
     }
@@ -207,7 +211,7 @@ function ProductModalContent({
     const maxSizeInBytes = maxSizeInMB * 1024 * 1024;
 
     if (file.size > maxSizeInBytes) {
-      alert(`O vídeo deve ter no máximo ${maxSizeInMB}MB.`);
+      feedback.warning("Arquivo inválido", `O vídeo deve ter no máximo ${maxSizeInMB} MB.`);
       event.target.value = "";
       return;
     }
@@ -224,12 +228,7 @@ function ProductModalContent({
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao fazer upload do vídeo");
+      feedback.reportError(error, "enviar o vídeo");
     } finally {
       setVideoUploading(false);
       event.target.value = "";
@@ -244,45 +243,27 @@ function ProductModalContent({
     setVideoUrl("");
   }
 
-  function toggleWeekday(day: number) {
-    setAvailableWeekdays((current) => {
-      if (current.includes(day)) {
-        return current.filter((item) => item !== day);
-      }
-
-      return [...current, day].sort((a, b) => a - b);
-    });
-  }
-
-  function selectAllWeekdays() {
-    setAvailableWeekdays(ALL_WEEKDAYS);
-  }
-
-  function selectBusinessDays() {
-    setAvailableWeekdays([1, 2, 3, 4, 5]);
-  }
-
   async function handleSubmit() {
     try {
       if (!name.trim()) {
-        alert("Informe o nome do produto");
+        feedback.warning("Confira os dados", "Informe o nome do produto.");
         return;
       }
 
       if (!categoryId) {
-        alert("Selecione uma categoria");
+        feedback.warning("Confira os dados", "Selecione uma categoria.");
         return;
       }
 
       const numericPrice = getNormalizedPrice();
 
       if (!numericPrice || numericPrice <= 0) {
-        alert("Informe um preço válido maior que zero");
+        feedback.warning("Confira os dados", "Informe um preço maior que zero.");
         return;
       }
 
       if (availableWeekdays.length === 0) {
-        alert("Selecione pelo menos um dia da semana");
+        feedback.warning("Confira os dados", "Selecione pelo menos um dia da semana.");
         return;
       }
 
@@ -291,10 +272,7 @@ function ProductModalContent({
       const productPayload = {
         category_id: categoryId,
         name: name.trim(),
-        description: description.trim() || undefined,
         price: numericPrice,
-        image_url: imageUrl.trim() || undefined,
-        video_url: videoUrl.trim() || undefined,
         available_weekdays: availableWeekdays,
       };
 
@@ -302,13 +280,22 @@ function ProductModalContent({
         const createdProduct = await createProduct({
           restaurant_id: restaurantId,
           ...productPayload,
+          description: description.trim() || undefined,
+          image_url: imageUrl.trim() || undefined,
+          video_url: videoUrl.trim() || undefined,
         });
 
         if (!active) {
           await disableProduct(createdProduct.id);
         }
       } else if (product) {
-        await updateProduct(product.id, productPayload);
+        // Omitir mantém o valor anterior. Apenas uma remoção explícita envia null.
+        await updateProduct(product.id, {
+          ...productPayload,
+          ...(description !== (product.description ?? "") && { description: description.trim() || null }),
+          ...(imageUrl !== (product.image_url ?? "") && { image_url: imageUrl.trim() || null }),
+          ...(videoUrl !== (product.video_url ?? "") && { video_url: videoUrl.trim() || null }),
+        });
 
         if (active !== product.is_active) {
           if (active) {
@@ -324,21 +311,19 @@ function ProductModalContent({
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert(isCreate ? "Erro ao criar produto" : "Erro ao editar produto");
+      feedback.reportError(error, isCreate ? "criar o produto" : "salvar o produto");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <DialogContent className="!max-w-[760px] max-h-[94dvh] w-[calc(100vw-1rem)] overflow-y-auto overflow-x-hidden rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl sm:w-[calc(100vw-2rem)] sm:p-6">
+    <DialogContent width="default"
+      onEscapeKeyDown={(event) => { if (loading || isUploading) event.preventDefault(); }}
+      onPointerDownOutside={(event) => { if (loading || isUploading) event.preventDefault(); }}
+      showCloseButton={!loading && !isUploading}>
       <DialogHeader>
-        <DialogTitle className="pr-8 text-xl font-bold text-card-foreground sm:text-2xl">
+        <DialogTitle>
           {isCreate ? "Novo produto" : "Editar produto"}
         </DialogTitle>
 
@@ -349,20 +334,12 @@ function ProductModalContent({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="mt-5 border-b border-border sm:mt-6">
-        <div className="flex gap-8">
-          <span className="border-b-2 border-primary pb-3 text-sm font-medium text-primary">
-            Informações gerais
-          </span>
-        </div>
-      </div>
+      <DialogBody className="space-y-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-4">
+          <div className="col-span-2 min-w-0 space-y-2 sm:col-span-1">
+            <Label htmlFor="product-name">Nome do produto *</Label>
 
-      <div className="mt-5 space-y-5 sm:mt-6 sm:space-y-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-          <div className="space-y-2">
-            <Label>Nome do produto *</Label>
-
-            <Input
+            <Input id="product-name" disabled={busy}
               placeholder="Ex.: X-Burger Artesanal"
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -370,15 +347,15 @@ function ProductModalContent({
             />
           </div>
 
-          <div className="space-y-2">
-            <Label>Categoria *</Label>
+          <div className="col-span-2 min-w-0 space-y-2 sm:col-span-1">
+            <Label htmlFor="product-category">Categoria *</Label>
 
             <Select
               value={categoryId}
               onValueChange={setCategoryId}
-              disabled={categories.length === 0}
+              disabled={busy || categories.length === 0}
             >
-              <SelectTrigger className="border-border bg-background text-foreground">
+              <SelectTrigger id="product-category" className="w-full min-w-0 border-border bg-background text-foreground">
                 <SelectValue
                   placeholder={
                     categories.length === 0
@@ -405,10 +382,10 @@ function ProductModalContent({
             )}
           </div>
 
-          <div className="space-y-2">
-            <Label>Preço *</Label>
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="product-price">Preço *</Label>
 
-            <Input
+            <Input id="product-price" disabled={busy}
               type="text"
               inputMode="numeric"
               placeholder="Ex.: 49,90"
@@ -420,11 +397,11 @@ function ProductModalContent({
             />
           </div>
 
-          <div className="space-y-2">
-            <Label>Status</Label>
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="product-status">Status</Label>
 
-            <div className="flex h-10 items-center gap-3">
-              <Switch checked={active} onCheckedChange={setActive} />
+            <div className="flex min-h-11 items-center gap-2">
+              <Switch id="product-status" disabled={busy} checked={active} onCheckedChange={setActive} />
 
               <span className="text-sm text-muted-foreground">
                 {active ? "Ativo" : "Inativo"}
@@ -434,279 +411,114 @@ function ProductModalContent({
 
         </div>
 
-        <div className="space-y-3 rounded-xl border border-border bg-background/40 p-4">
-          <div>
-            <Label>
-              Dias disponíveis <span className="text-red-500">*</span>
-            </Label>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              O produto só aparecerá no cardápio nos dias selecionados.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
+        <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
+          {options.map(({ key, label, icon: Icon, summary }) => (
+            <button
+              key={key}
               type="button"
-              variant="outline"
-              size="sm"
-              onClick={selectAllWeekdays}
-              disabled={loading || isUploading}
+              aria-expanded={section === key}
+              aria-controls={`${sectionId}-${key}`}
+              disabled={busy}
+              onClick={() => setSection(section === key ? null : key)}
+              className="flex min-h-14 min-w-0 items-center gap-1.5 rounded-xl border border-border bg-background px-2 py-2 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-expanded:border-primary aria-expanded:bg-primary/5 sm:gap-2 sm:px-3"
             >
-              Todos os dias
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={selectBusinessDays}
-              disabled={loading || isUploading}
-            >
-              Segunda a sexta
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-            {WEEKDAYS.map((day) => {
-              const selected = availableWeekdays.includes(day.value);
-
-              return (
-                <button
-                  key={day.value}
-                  type="button"
-                  title={day.label}
-                  onClick={() => toggleWeekday(day.value)}
-                  disabled={loading || isUploading}
-                  className={`rounded-xl border px-2 py-3 text-sm font-medium transition ${
-                    selected
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-background text-foreground hover:bg-accent"
-                  }`}
-                >
-                  {day.short}
-                </button>
-              );
-            })}
-          </div>
-
-          <p className="text-xs text-muted-foreground">
-            {availableWeekdays.length}{" "}
-            {availableWeekdays.length === 1
-              ? "dia selecionado"
-              : "dias selecionados"}
-          </p>
+              <Icon size={17} className="hidden shrink-0 text-primary sm:block" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium leading-tight">{label}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{summary}</span>
+              </span>
+              <ChevronDown size={16} aria-hidden className={`shrink-0 text-primary motion-safe:transition-transform ${section === key ? "rotate-180" : ""}`} />
+            </button>
+          ))}
         </div>
 
-        <div>
-          <Label className="mb-2">Descrição</Label>
-
-          <Textarea
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className="h-[120px] w-full resize-none border-border bg-background text-foreground placeholder:text-muted-foreground sm:h-[140px]"
-            placeholder="Descreva os ingredientes, preparo e detalhes do produto..."
-          />
+        <div id={`${sectionId}-days`} hidden={section !== "days"}>
+          {section === "days" && (
+            <WeekdayPicker value={availableWeekdays} onChange={setAvailableWeekdays}
+              disabled={busy} description="O produto aparece no cardápio nos dias selecionados." />
+          )}
         </div>
 
-        <div className="border-t border-border pt-6">
-          <h3 className="font-semibold text-card-foreground">
-            Imagem do produto
-          </h3>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            Envie uma imagem do produto. Ela será salva no Cloudinary e a URL
-            será gravada no produto.
-          </p>
-
-          <div className="mt-4 space-y-4">
-            <div className="space-y-2">
-              <Label>URL da imagem</Label>
-
-              <Input
-                placeholder="https://exemplo.com/imagem.jpg"
-                value={imageUrl}
-                onChange={(event) => setImageUrl(event.target.value)}
-                className="border-border bg-background text-foreground placeholder:text-muted-foreground"
+        <div id={`${sectionId}-description`} hidden={section !== "description"}>
+          {section === "description" && (
+            <>
+              <Label htmlFor="product-description" className="mb-2">Descrição do produto</Label>
+              <Textarea id="product-description"
+                value={description}
+                disabled={busy}
+                maxLength={500}
+                onChange={(event) => setDescription(event.target.value)}
+                className="min-h-24 w-full resize-y border-border bg-background text-foreground"
+                placeholder="Ingredientes, preparo e detalhes do produto"
               />
-
-              <p className="text-xs text-muted-foreground">
-                Você pode colar uma URL manualmente ou enviar uma imagem pelo
-                botão abaixo.
-              </p>
-            </div>
-
-            <div className="rounded-xl border-2 border-dashed border-primary/50 bg-background p-4">
-              {imageUrl ? (
-                <div className="space-y-4">
-                  <div
-                    className="h-40 w-full rounded-xl border border-border bg-cover bg-center bg-no-repeat sm:h-48"
-                    style={{
-                      backgroundImage: `url(${imageUrl})`,
-                    }}
-                  />
-
-                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                      {imageUrl}
-                    </p>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleRemoveImage}
-                      disabled={loading || isUploading}
-                      className="w-full border-red-200 bg-transparent text-red-600 hover:bg-red-50 hover:text-red-700 sm:w-auto"
-                    >
-                      <X size={16} />
-                      Remover imagem
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex h-36 flex-col items-center justify-center text-center">
-                  <ImagePlus className="mb-3 text-primary" size={34} />
-
-                  <strong className="text-sm text-primary">
-                    Nenhuma imagem selecionada
-                  </strong>
-
-                  <span className="mt-1 text-xs text-muted-foreground">
-                    PNG, JPG, JPEG ou WEBP até 5MB
-                  </span>
-                </div>
-              )}
-
-              <div className="mt-4 flex items-center justify-center">
-                <Label
-                  htmlFor="product-image-upload"
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-                >
-                  {imageUploading ? (
-                    <>
-                      <Loader2 size={16} className="animate-spin" />
-                      Enviando imagem...
-                    </>
-                  ) : (
-                    <>
-                      <Upload size={16} />
-                      Enviar imagem
-                    </>
-                  )}
-                </Label>
-
-                <Input
-                  id="product-image-upload"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageFileChange}
-                  disabled={loading || isUploading}
-                  className="hidden"
-                />
-              </div>
-            </div>
-          </div>
+            </>
+          )}
         </div>
 
-        <div className="border-t border-border pt-6">
-          <h3 className="font-semibold text-card-foreground">
-            Vídeo do produto
-          </h3>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            Envie um vídeo curto do produto. Ele será salvo no Cloudinary e a
-            URL será gravada no produto.
-          </p>
-
-          <div className="mt-4 space-y-4">
-            <div className="space-y-2">
-              <Label>URL do vídeo</Label>
-
+        <div id={`${sectionId}-image`} hidden={section !== "image"}>
+          <div className="space-y-3 rounded-xl border border-dashed border-border bg-background p-3">
+            {section === "image" && imageUrl ? (
+              <img src={imageUrl} alt="Prévia da imagem do produto"
+                className="h-36 w-full rounded-lg object-contain sm:h-44" />
+            ) : (
+              <p className="text-center text-sm text-muted-foreground">PNG, JPG ou WEBP • até 5 MB</p>
+            )}
+            <div className="flex flex-wrap justify-center gap-2">
               <Input
-                placeholder="https://exemplo.com/video.mp4"
-                value={videoUrl}
-                onChange={(event) => setVideoUrl(event.target.value)}
-                className="border-border bg-background text-foreground placeholder:text-muted-foreground"
+                ref={imageInput}
+                type="file"
+                accept="image/*"
+                aria-label="Selecionar imagem"
+                onChange={handleImageFileChange}
+                disabled={busy}
+                className="hidden"
               />
-
-              <p className="text-xs text-muted-foreground">
-                Você pode colar uma URL manualmente ou enviar um vídeo pelo
-                botão abaixo.
-              </p>
-            </div>
-
-            <div className="rounded-xl border-2 border-dashed border-primary/50 bg-background p-4">
-              {videoUrl ? (
-                <div className="space-y-4">
-                  <video
-                    src={videoUrl}
-                    controls
-                    className="h-44 w-full rounded-xl border border-border bg-black object-contain sm:h-56"
-                  />
-
-                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                      {videoUrl}
-                    </p>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleRemoveVideo}
-                      disabled={loading || isUploading}
-                      className="w-full border-red-200 bg-transparent text-red-600 hover:bg-red-50 hover:text-red-700 sm:w-auto"
-                    >
-                      <X size={16} />
-                      Remover vídeo
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex h-36 flex-col items-center justify-center text-center">
-                  <Video className="mb-3 text-primary" size={34} />
-
-                  <strong className="text-sm text-primary">
-                    Nenhum vídeo selecionado
-                  </strong>
-
-                  <span className="mt-1 text-xs text-muted-foreground">
-                    MP4, WEBM ou MOV até 50MB
-                  </span>
-                </div>
+              <Button type="button" disabled={busy} onClick={() => imageInput.current?.click()}>
+                {imageUploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                {imageUploading ? "Enviando…" : imageUrl ? "Trocar imagem" : "Enviar imagem"}
+              </Button>
+              {imageUrl && (
+                <Button type="button" variant="destructive" disabled={busy} onClick={handleRemoveImage}>
+                  <X /> Remover imagem
+                </Button>
               )}
-
-              <div className="mt-4 flex items-center justify-center">
-                <Label
-                  htmlFor="product-video-upload"
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-                >
-                  {videoUploading ? (
-                    <>
-                      <Loader2 size={16} className="animate-spin" />
-                      Enviando vídeo...
-                    </>
-                  ) : (
-                    <>
-                      <Upload size={16} />
-                      Enviar vídeo
-                    </>
-                  )}
-                </Label>
-
-                <Input
-                  id="product-video-upload"
-                  type="file"
-                  accept="video/mp4,video/webm,video/quicktime,video/*"
-                  onChange={handleVideoFileChange}
-                  disabled={loading || isUploading}
-                  className="hidden"
-                />
-              </div>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+        <div id={`${sectionId}-video`} hidden={section !== "video"}>
+          <div className="space-y-3 rounded-xl border border-dashed border-border bg-background p-3">
+            {section === "video" && videoUrl ? (
+              <video src={videoUrl} controls playsInline preload="metadata" aria-label="Prévia do vídeo do produto"
+                className="h-40 w-full rounded-lg bg-black object-contain sm:h-48" />
+            ) : (
+              <p className="text-center text-sm text-muted-foreground">MP4, WEBM ou MOV • até 50 MB</p>
+            )}
+            <div className="flex flex-wrap justify-center gap-2">
+              <Input
+                ref={videoInput}
+                type="file"
+                accept="video/*"
+                aria-label="Selecionar vídeo"
+                onChange={handleVideoFileChange}
+                disabled={busy}
+                className="hidden"
+              />
+              <Button type="button" disabled={busy} onClick={() => videoInput.current?.click()}>
+                {videoUploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                {videoUploading ? "Enviando…" : videoUrl ? "Trocar vídeo" : "Enviar vídeo"}
+              </Button>
+              {videoUrl && (
+                <Button type="button" variant="destructive" disabled={busy} onClick={handleRemoveVideo}>
+                  <X /> Remover vídeo
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
+      </DialogBody>
+      <DialogFooter>
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
@@ -719,7 +531,7 @@ function ProductModalContent({
           <Button
             onClick={handleSubmit}
             disabled={loading || isUploading || categories.length === 0 || availableWeekdays.length === 0}
-            className="w-full bg-primary text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            className="w-full sm:w-auto"
           >
             {loading
               ? "Salvando..."
@@ -731,8 +543,7 @@ function ProductModalContent({
                     ? "Salvar produto"
                     : "Salvar alterações"}
           </Button>
-        </div>
-      </div>
+      </DialogFooter>
     </DialogContent>
   );
 }

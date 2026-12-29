@@ -1,62 +1,35 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { colorsFor, type MenuTheme, type MenuCategory } from "@/lib/menuTheme";
 import ProductCard from "./productCard";
 
-type Product = {
-  id: string;
-  name: string;
-  description: string | null;
-  price: string;
-  image_url: string | null;
-};
+export default function ProductSection({ category, theme }: { category: MenuCategory; theme: MenuTheme }) {
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = section.current;
+    if (!root || !("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("sv-menu-enter");
+        observer.unobserve(entry.target);
+      }
+    });
+    root.querySelectorAll(".sv-menu-product").forEach((node) => {
+      if (node.getBoundingClientRect().top > window.innerHeight) observer.observe(node);
+    });
+    return () => observer.disconnect();
+  }, [category.products]);
 
-type Category = {
-  id: string;
-  name: string;
-  emoji: string | null;
-  products: Product[];
-};
-
-interface ProductSectionProps {
-  category: Category;
-}
-
-export default function ProductSection({
-  category,
-}: ProductSectionProps) {
   return (
-    <section
-      id={`categoria-${category.id}`}
-      className="scroll-mt-20 py-8"
-    >
-      <h2 className="mb-6 flex items-center gap-2 text-xl font-bold text-zinc-900">
-        {category.emoji && (
-          <span>{category.emoji}</span>
-        )}
-
-        <span>{category.name}</span>
+    <section ref={section} id={"categoria-" + category.id} className="sv-menu-section">
+      <h2 style={{ color: colorsFor(theme, category.id).category }}>
+        {category.emoji && <span aria-hidden="true">{category.emoji} </span>}{category.name}
       </h2>
-
-      {category.products.length === 0 ? (
-        <p className="text-sm text-zinc-500">
-          Nenhum produto cadastrado nesta categoria.
-        </p>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {category.products.map((product) => (
-            <ProductCard
-              key={product.id}
-              name={product.name}
-              description={product.description ?? ""}
-              price={Number(
-                product.price,
-              ).toLocaleString("pt-BR", {
-                style: "currency",
-                currency: "BRL",
-              })}
-              imageUrl={product.image_url}
-            />
-          ))}
-        </div>
-      )}
+      <div className="sv-menu-grid">
+        {category.products.map((product) => <ProductCard key={product.id} product={product} colors={colorsFor(theme, category.id, product.id)} />)}
+      </div>
     </section>
   );
 }

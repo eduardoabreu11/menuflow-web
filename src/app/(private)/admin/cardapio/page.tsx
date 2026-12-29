@@ -1,8 +1,13 @@
 
 "use client";
 
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useFeedback } from "@/context/FeedbackContext";
+
+import { Suspense, useEffect, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
+import { apiFetch, getApiErrorMessage } from "@/services/api";
+import { menuSection, menuSections } from "./sections";
+import { MobileSections, useAdminSections } from "../_components/adminSections";
 
 import {
   Clock,
@@ -20,13 +25,19 @@ import {
   X,
 } from "lucide-react";
 
+import MenuAppearance, { type AppearanceScope } from "./menuAppearance";
 import AdminSidebar from "../_components/adminSidebar";
+import PageHeader from "@/components/PageHeader";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import WeekdayPicker, { ALL_WEEKDAYS, WEEKDAYS } from "../_components/WeekdayPicker";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogFooter,
+
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -47,7 +58,6 @@ import {
 import {
   getSelectedRestaurant,
   saveSelectedRestaurant,
-  updateRestaurant,
   type Restaurant,
 } from "@/services/restaurantService";
 
@@ -55,19 +65,44 @@ import { uploadImage } from "@/services/uploadService";
 
 const allowedImageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
 
-const WEEKDAYS = [
-  { value: 0, label: "Domingo", short: "Dom" },
-  { value: 1, label: "Segunda-feira", short: "Seg" },
-  { value: 2, label: "Terça-feira", short: "Ter" },
-  { value: 3, label: "Quarta-feira", short: "Qua" },
-  { value: 4, label: "Quinta-feira", short: "Qui" },
-  { value: 5, label: "Sexta-feira", short: "Sex" },
-  { value: 6, label: "Sábado", short: "Sáb" },
-];
+function hasTwoImages(banner: Banner) {
+  return Boolean(banner.mobile_image_url && banner.mobile_image_url !== banner.image_url);
+}
 
-const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
-
-type BannerModalMode = "create" | "desktop" | "mobile";
+function BannerImageField({ label, url, fallback, onUpload, onRemove, busy, uploading }: {
+  label: string; url: string; fallback: string; onUpload: (event: ChangeEvent<HTMLInputElement>) => void;
+  onRemove: () => void; busy: boolean; uploading: boolean;
+}) {
+  const mobile = label === "Celular";
+  const id = mobile ? "modal-banner-mobile" : "modal-banner-desktop";
+  const ratio = mobile ? "aspect-[8/3]" : "aspect-[4/1]";
+  return (
+    <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-background p-4">
+      <div>
+        <h3 className="font-semibold">{label}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Recomendado: {mobile ? "1200 × 450 px (8:3)" : "1920 × 480 px (4:1)"}
+        </p>
+      </div>
+      <div className={`relative grid ${ratio} place-items-center overflow-hidden rounded-xl bg-muted`}>
+        {url || fallback ? <img src={url || fallback} alt={"Prévia para " + label}
+          className="absolute inset-0 h-full w-full object-cover" /> : <ImagePlus className="text-muted-foreground" aria-hidden="true" />}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {url ? "Imagem selecionada" : fallback ? "Usará a imagem da outra tela." : "Envie uma imagem para esta tela ou para a outra."}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input id={id} type="file" accept="image/*" disabled={busy} onChange={onUpload} className="peer sr-only" />
+        <Label htmlFor={id} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-disabled:pointer-events-none peer-disabled:opacity-60">
+          {uploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+          {uploading ? "Enviando..." : url ? "Trocar imagem" : "Enviar imagem"}
+        </Label>
+        {url && <Button type="button" variant="ghost" disabled={busy} onClick={onRemove}
+          aria-label={"Remover imagem de " + label} className="text-destructive">Remover</Button>}
+      </div>
+    </div>
+  );
+}
 
 function hasAllowedImageExtension(fileName: string) {
   const normalizedFileName = fileName.toLowerCase();
@@ -113,6 +148,21 @@ function normalizeSlug(value: string) {
 }
 
 export default function MenuSettingsPage() {
+  return (
+    <Suspense fallback={<main className="sv-panel"><section className="sv-page">
+      <PageHeader title="Cardápio" description="Carregando restaurante..." />
+    </section></main>}>
+      <MenuSettings />
+    </Suspense>
+  );
+}
+
+function MenuSettings() {
+  const navigation = useAdminSections("/admin/cardapio", menuSection);
+  const { section } = navigation;
+  const [appearanceScope, setAppearanceScope] = useState<AppearanceScope>("Restaurante");
+
+  const feedback = useFeedback();
   const router = useRouter();
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
@@ -130,9 +180,7 @@ export default function MenuSettingsPage() {
   const [selectedBanner, setSelectedBanner] = useState<Banner | null>(null);
 
   const [bannerModalOpen, setBannerModalOpen] = useState(false);
-  const [bannerModalMode, setBannerModalMode] =
-    useState<BannerModalMode>("create");
-
+  const [togglingBanner, setTogglingBanner] = useState(false);
   const [bannerImageUrl, setBannerImageUrl] = useState("");
   const [bannerMobileImageUrl, setBannerMobileImageUrl] = useState("");
   const [bannerAvailableWeekdays, setBannerAvailableWeekdays] =
@@ -166,12 +214,7 @@ export default function MenuSettingsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao carregar banners");
+      feedback.reportError(error, "carregar os banners");
     } finally {
       setLoadingBanners(false);
     }
@@ -209,21 +252,39 @@ export default function MenuSettingsPage() {
     setDialogOpen(true);
   }
 
-  function getFullRestaurantPayload() {
-    if (!restaurant) {
-      throw new Error("Restaurante não selecionado");
-    }
-
-    return {
+  async function saveSection(section: "dados" | "contato") {
+    if (!restaurant) throw new Error("Restaurante não selecionado.");
+    const data = section === "dados" ? {
       name: name.trim(),
       slug: slug.trim(),
       description: description.trim() || null,
       logo_url: logoUrl.trim() || null,
+    } : {
       whatsapp: whatsapp.trim() || null,
       phone: phone.trim() || null,
       address: address.trim() || null,
       opening_hours: openingHours.trim() || null,
     };
+    const response = await apiFetch("/restaurants/" + encodeURIComponent(restaurant.id) + "/menu-settings", {
+      method: "PATCH",
+      body: JSON.stringify({ section, ...data }),
+    });
+    if (!response.ok) throw new Error(await getApiErrorMessage(response, "Não foi possível salvar esta seção."));
+    const updated: Restaurant = await response.json();
+    if (updated.id !== restaurant.id) throw new Error("Não foi possível confirmar o salvamento.");
+    saveSelectedRestaurant(updated);
+    setRestaurant(updated);
+    if (section === "dados") {
+      setName(updated.name);
+      setSlug(updated.slug);
+      setDescription(updated.description ?? "");
+      setLogoUrl(updated.logo_url ?? "");
+    } else {
+      setWhatsapp(updated.whatsapp ?? "");
+      setPhone(updated.phone ?? "");
+      setAddress(updated.address ?? "");
+      setOpeningHours(updated.opening_hours ?? "");
+    }
   }
 
   async function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -232,7 +293,7 @@ export default function MenuSettingsPage() {
     if (!file) return;
 
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível alterar a logo.");
+      feedback.warning("Restaurante bloqueado", "Não é possível alterar o logotipo.");
       event.target.value = "";
       return;
     }
@@ -240,7 +301,7 @@ export default function MenuSettingsPage() {
     const validationError = getImageValidationError(file);
 
     if (validationError) {
-      alert(validationError);
+      feedback.warning("Imagem inválida", validationError);
       event.target.value = "";
       return;
     }
@@ -257,12 +318,7 @@ export default function MenuSettingsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao enviar logo");
+      feedback.reportError(error, "enviar o logotipo");
     } finally {
       setLogoUploading(false);
       event.target.value = "";
@@ -277,7 +333,7 @@ export default function MenuSettingsPage() {
     const validationError = getImageValidationError(file);
 
     if (validationError) {
-      alert(validationError);
+      feedback.warning("Imagem inválida", validationError);
       event.target.value = "";
       return;
     }
@@ -294,12 +350,7 @@ export default function MenuSettingsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao enviar banner desktop");
+      feedback.reportError(error, "enviar o banner para computador");
     } finally {
       setBannerUploading(false);
       event.target.value = "";
@@ -316,7 +367,7 @@ export default function MenuSettingsPage() {
     const validationError = getImageValidationError(file);
 
     if (validationError) {
-      alert(validationError);
+      feedback.warning("Imagem inválida", validationError);
       event.target.value = "";
       return;
     }
@@ -333,64 +384,36 @@ export default function MenuSettingsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao enviar banner mobile");
+      feedback.reportError(error, "enviar o banner para celular");
     } finally {
       setBannerMobileUploading(false);
       event.target.value = "";
     }
   }
 
-  function toggleBannerWeekday(day: number) {
-    setBannerAvailableWeekdays((current) => {
-      if (current.includes(day)) {
-        return current.filter((item) => item !== day);
-      }
-
-      return [...current, day].sort((a, b) => a - b);
-    });
-  }
-
-  function selectAllBannerWeekdays() {
-    setBannerAvailableWeekdays(ALL_WEEKDAYS);
-  }
-
-  function selectBusinessBannerWeekdays() {
-    setBannerAvailableWeekdays([1, 2, 3, 4, 5]);
-  }
-
   async function handleSaveRestaurantData() {
     if (!restaurant) return;
 
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível editar o cardápio.");
+      feedback.warning("Restaurante bloqueado", "Não é possível editar o cardápio.");
       return;
     }
 
-    if (!name.trim()) {
-      alert("Informe o nome do restaurante");
+    if (loadingRestaurant || loadingContact || logoUploading) return;
+    if (name.trim().length < 2) {
+      feedback.warning("Confira os dados", "O nome do restaurante deve ter pelo menos 2 caracteres.");
       return;
     }
 
     if (slug.trim().length < 3) {
-      alert("O nome do link deve ter pelo menos 3 caracteres.");
+      feedback.warning("Confira os dados", "O nome do link deve ter pelo menos 3 caracteres.");
       return;
     }
 
     try {
       setLoadingRestaurant(true);
 
-      const updatedRestaurant = await updateRestaurant(
-        restaurant.id,
-        getFullRestaurantPayload(),
-      );
-
-      saveSelectedRestaurant(updatedRestaurant);
-      fillRestaurantForm(updatedRestaurant);
+      await saveSection("dados");
 
       openSuccessDialog(
         "Restaurante atualizado",
@@ -399,12 +422,7 @@ export default function MenuSettingsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao salvar dados do restaurante");
+      feedback.reportError(error, "salvar os dados do restaurante");
     } finally {
       setLoadingRestaurant(false);
     }
@@ -414,22 +432,15 @@ export default function MenuSettingsPage() {
     if (!restaurant) return;
 
     if (restaurantIsBlocked) {
-      alert(
-        "Restaurante bloqueado. Não é possível editar contato e localização.",
-      );
+      feedback.warning("Restaurante bloqueado", "Não é possível editar contato e localização.");
       return;
     }
 
     try {
+      if (loadingContact || loadingRestaurant) return;
       setLoadingContact(true);
 
-      const updatedRestaurant = await updateRestaurant(
-        restaurant.id,
-        getFullRestaurantPayload(),
-      );
-
-      saveSelectedRestaurant(updatedRestaurant);
-      fillRestaurantForm(updatedRestaurant);
+      await saveSection("contato");
 
       openSuccessDialog(
         "Contato atualizado",
@@ -438,12 +449,7 @@ export default function MenuSettingsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao salvar contato e localização");
+      feedback.reportError(error, "salvar o contato e a localização");
     } finally {
       setLoadingContact(false);
     }
@@ -454,55 +460,25 @@ export default function MenuSettingsPage() {
     setBannerImageUrl("");
     setBannerMobileImageUrl("");
     setBannerAvailableWeekdays(ALL_WEEKDAYS);
-    setBannerModalMode("create");
   }
 
   function openCreateBannerModal() {
+    if (togglingBanner) return;
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível cadastrar banners.");
+      feedback.warning("Restaurante bloqueado", "Não é possível cadastrar banners.");
       return;
     }
 
     resetBannerModal();
-    setBannerModalMode("create");
     setBannerModalOpen(true);
   }
 
-  function openDesktopBannerModal(banner: Banner) {
-    if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível editar banners.");
-      return;
-    }
-
+  function openEditBannerModal(banner: Banner) {
+    if (restaurantIsBlocked || togglingBanner) return;
     setSelectedBanner(banner);
-    setBannerModalMode("desktop");
     setBannerImageUrl(banner.image_url);
-    setBannerMobileImageUrl(banner.mobile_image_url ?? "");
-    setBannerAvailableWeekdays(
-      Array.isArray(banner.available_weekdays) &&
-        banner.available_weekdays.length > 0
-        ? banner.available_weekdays.map(Number)
-        : ALL_WEEKDAYS,
-    );
-    setBannerModalOpen(true);
-  }
-
-  function openMobileBannerModal(banner: Banner) {
-    if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível editar banners.");
-      return;
-    }
-
-    setSelectedBanner(banner);
-    setBannerModalMode("mobile");
-    setBannerImageUrl(banner.image_url);
-    setBannerMobileImageUrl(banner.mobile_image_url ?? "");
-    setBannerAvailableWeekdays(
-      Array.isArray(banner.available_weekdays) &&
-        banner.available_weekdays.length > 0
-        ? banner.available_weekdays.map(Number)
-        : ALL_WEEKDAYS,
-    );
+    setBannerMobileImageUrl(hasTwoImages(banner) ? banner.mobile_image_url ?? "" : "");
+    setBannerAvailableWeekdays(banner.available_weekdays?.length ? banner.available_weekdays.map(Number) : ALL_WEEKDAYS);
     setBannerModalOpen(true);
   }
 
@@ -517,71 +493,38 @@ export default function MenuSettingsPage() {
     if (!restaurant) return;
 
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível editar banners.");
+      feedback.warning("Restaurante bloqueado", "Não é possível editar banners.");
       return;
     }
 
     if (bannerAvailableWeekdays.length === 0) {
-      alert("Selecione pelo menos um dia da semana");
+      feedback.warning("Confira os dados", "Selecione pelo menos um dia da semana.");
       return;
     }
 
-    if (
-      (bannerModalMode === "create" || bannerModalMode === "desktop") &&
-      !bannerImageUrl.trim()
-    ) {
-      alert("Envie a imagem desktop");
+    const desktop = bannerImageUrl.trim();
+    const mobile = bannerMobileImageUrl.trim();
+    if (!desktop && !mobile) {
+      feedback.warning("Imagem necessária", "Envie pelo menos uma imagem para o banner.");
       return;
     }
-
+    if (savingBanner || isUploading || togglingBanner) return;
+    const images = {
+      image_url: desktop || mobile,
+      mobile_image_url: desktop && mobile && desktop !== mobile ? mobile : null,
+      available_weekdays: bannerAvailableWeekdays,
+    };
     try {
       setSavingBanner(true);
-
-      if (bannerModalMode === "create") {
-        await createBanner({
-          restaurant_id: restaurant.id,
-          image_url: bannerImageUrl.trim(),
-          mobile_image_url: bannerMobileImageUrl.trim() || null,
-          available_weekdays: bannerAvailableWeekdays,
-          desktop_is_active: true,
-          mobile_is_active: Boolean(bannerMobileImageUrl.trim()),
-        });
-
-        openSuccessDialog(
-          "Banner cadastrado",
-          "O banner foi cadastrado com sucesso.",
-        );
+      if (selectedBanner) {
+        await updateBanner(selectedBanner.id, images);
+      } else {
+        await createBanner({ restaurant_id: restaurant.id, ...images, desktop_is_active: true, mobile_is_active: true });
       }
-
-      if (bannerModalMode === "desktop" && selectedBanner) {
-        await updateBanner(selectedBanner.id, {
-          image_url: bannerImageUrl.trim(),
-          available_weekdays: bannerAvailableWeekdays,
-        });
-
-        openSuccessDialog(
-          "Desktop atualizado",
-          "A versão desktop do banner foi atualizada.",
-        );
-      }
-
-      if (bannerModalMode === "mobile" && selectedBanner) {
-        await updateBanner(selectedBanner.id, {
-          mobile_image_url: bannerMobileImageUrl.trim() || null,
-          mobile_is_active: bannerMobileImageUrl.trim()
-            ? selectedBanner.mobile_is_active
-            : false,
-          available_weekdays: bannerAvailableWeekdays,
-        });
-
-        openSuccessDialog(
-          "Mobile atualizado",
-          bannerMobileImageUrl.trim()
-            ? "A versão mobile do banner foi atualizada."
-            : "A imagem mobile foi removida.",
-        );
-      }
-
+      openSuccessDialog(
+        selectedBanner ? "Banner atualizado" : "Banner cadastrado",
+        images.mobile_image_url ? "Cada tela usará sua própria imagem." : "A mesma imagem será usada no celular e no computador.",
+      );
       await loadBanners(restaurant.id);
 
       setBannerModalOpen(false);
@@ -589,65 +532,30 @@ export default function MenuSettingsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao salvar banner");
+      feedback.reportError(error, "salvar o banner");
     } finally {
       setSavingBanner(false);
     }
   }
 
-  async function handleToggleDesktop(banner: Banner) {
-    if (!restaurant) return;
-
+  async function toggleBanner(banner: Banner, device: "desktop" | "mobile" | "both", active: boolean) {
+    if (!restaurant || restaurantIsBlocked || togglingBanner) return;
+    setTogglingBanner(true);
     try {
-      await updateBanner(banner.id, {
-        desktop_is_active: !banner.desktop_is_active,
-      });
-
+      await updateBanner(banner.id, device === "both" ? { desktop_is_active: active, mobile_is_active: active } :
+        device === "desktop" ? { desktop_is_active: active } : { mobile_is_active: active });
       await loadBanners(restaurant.id);
     } catch (error) {
-      console.error(error);
-
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Erro ao alterar status desktop",
-      );
-    }
-  }
-
-  async function handleToggleMobile(banner: Banner) {
-    if (!restaurant) return;
-
-    if (!banner.mobile_image_url) {
-      alert("Adicione uma imagem mobile antes de ativar essa versão.");
-      return;
-    }
-
-    try {
-      await updateBanner(banner.id, {
-        mobile_is_active: !banner.mobile_is_active,
-      });
-
-      await loadBanners(restaurant.id);
-    } catch (error) {
-      console.error(error);
-
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Erro ao alterar status mobile",
-      );
+      feedback.reportError(error, "alterar a exibição do banner");
+    } finally {
+      setTogglingBanner(false);
     }
   }
 
   function handleOpenDeleteBanner(banner: Banner) {
+    if (togglingBanner) return;
     if (restaurantIsBlocked) {
-      alert("Restaurante bloqueado. Não é possível excluir banners.");
+      feedback.warning("Restaurante bloqueado", "Não é possível excluir banners.");
       return;
     }
 
@@ -656,7 +564,7 @@ export default function MenuSettingsPage() {
   }
 
   async function handleDeleteBanner() {
-    if (!restaurant || !selectedBanner) return;
+    if (!restaurant || !selectedBanner || deletingBanner) return;
 
     try {
       setDeletingBanner(true);
@@ -674,12 +582,7 @@ export default function MenuSettingsPage() {
     } catch (error) {
       console.error(error);
 
-      if (error instanceof Error) {
-        alert(error.message);
-        return;
-      }
-
-      alert("Erro ao excluir banner");
+      feedback.reportError(error, "excluir o banner");
     } finally {
       setDeletingBanner(false);
     }
@@ -687,558 +590,463 @@ export default function MenuSettingsPage() {
 
   if (!restaurant) {
     return (
-      <main className="min-h-screen bg-background">
+      <main className="sv-panel">
         <AdminSidebar />
 
-        <section className="min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-8">
-          <div className="mx-auto w-full max-w-[1600px]">
-            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-              Cardápio
-            </h1>
-
-            <p className="mt-2 text-sm text-muted-foreground sm:text-base">
-              Carregando restaurante...
-            </p>
+        <section className="sv-page">
+          <div className="sv-content">
+            <PageHeader title="Cardápio" description="Carregando restaurante..." />
           </div>
         </section>
       </main>
     );
   }
 
-  const modalTitle =
-    bannerModalMode === "create"
-      ? "Novo banner"
-      : bannerModalMode === "desktop"
-        ? "Editar versão desktop"
-        : "Editar versão mobile";
-
-  const modalDescription =
-    bannerModalMode === "create"
-      ? "Cadastre o desktop e, se quiser, uma versão mobile vinculada ao mesmo banner."
-      : bannerModalMode === "desktop"
-        ? "Altere somente a imagem desktop e os dias de exibição deste banner."
-        : "Altere somente a imagem mobile e os dias de exibição deste banner.";
+  const modalTitle = selectedBanner ? "Editar banner" : "Novo banner";
+  const modalDescription = "Uma imagem serve para as duas telas. Para usar artes diferentes, envie uma para cada tela.";
 
   return (
-    <main className="min-h-screen bg-muted/30">
-      <AdminSidebar />
+    <main className="sv-panel">
+      <AdminSidebar menuNavigation={navigation} currentRestaurant={restaurant} />
 
-      <section className="min-w-0 min-h-screen px-4 pb-8 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pt-7">
-        <div className="mx-auto w-full max-w-[1600px]">
-        <div className="mb-5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mb-7 sm:rounded-3xl sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-sm font-medium text-primary">
-                Configurações públicas
-              </p>
+      <section className="sv-page">
+        <div className="sv-content">
+          <PageHeader
+            title="Cardápio"
+            description="Configure as informações exibidas no cardápio público."
+            actions={
+              <div className="sv-surface px-4 py-3 text-sm sm:max-w-[20rem] lg:max-w-[26rem]">
+                <p className="break-words font-semibold text-foreground">{restaurant.name}</p>
 
-              <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                Cardápio
-              </h1>
-
-              <p className="mt-2 text-sm text-muted-foreground sm:text-base">
-                Configure as informações exibidas no cardápio público.
-              </p>
-            </div>
-
-            <div className="min-w-0 rounded-2xl border border-border bg-background px-4 py-3 text-sm lg:max-w-[420px]">
-              <p className="break-words font-semibold text-foreground">{restaurant.name}</p>
-
-              <p className="mt-1 break-all text-xs text-muted-foreground">
-                /cardapio/{restaurant.id}/{restaurant.slug}
-              </p>
-            </div>
-          </div>
-
+                <p className="mt-1 break-all text-xs text-muted-foreground">
+                  /cardapio/{restaurant.id}/{restaurant.slug}
+                </p>
+              </div>
+            }
+          />
           {restaurantIsBlocked && (
-            <p className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-              Este restaurante está bloqueado. Você pode visualizar as
-              informações, mas não pode realizar alterações.
+            <p className="sv-notice-danger" role="status">
+              Este restaurante está bloqueado. Você pode visualizar as informações, mas não pode realizar alterações.
             </p>
           )}
-        </div>
 
-        <div className="w-full space-y-6">
-          {/* DADOS DO RESTAURANTE */}
-          <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-            <div className="mb-5 flex items-start gap-2 sm:mb-6">
-              <Store className="mt-0.5 h-5 w-5 text-primary" />
-
-              <div>
-                <h2 className="text-xl font-semibold text-card-foreground">
-                  Dados do restaurante
-                </h2>
-
-                <p className="text-sm text-muted-foreground">
-                  Nome, descrição e identidade visual do cardápio.
-                </p>
-              </div>
+          <MobileSections label="Seção do cardápio" items={menuSections} navigation={navigation} />
+          <div className="w-full">
+            <div hidden={section !== "aparencia"}>
+              <MenuAppearance key={restaurant.id} restaurantId={restaurant.id} blocked={restaurantIsBlocked}
+                name={restaurant.name} description={restaurant.description}
+                scope={appearanceScope} setScope={setAppearanceScope} />
             </div>
-
-            <div className="space-y-5">
-              <div>
-                <Label>Nome do restaurante *</Label>
-
-                <Input
-                  value={name}
-                  disabled={restaurantIsBlocked}
-                  onChange={(event) => setName(event.target.value)}
-                  className="mt-2 border-border bg-background"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="restaurant-slug">Nome do link *</Label>
-
-                <div className="mt-2 flex min-w-0 overflow-hidden rounded-xl border border-border bg-background focus-within:ring-2 focus-within:ring-primary/20">
-                  <div className="hidden shrink-0 items-center border-r border-border bg-muted/40 px-3 text-sm text-muted-foreground sm:flex">
-                    /cardapio/
-                  </div>
-
-                  <Input
-                    id="restaurant-slug"
-                    value={slug}
-                    maxLength={80}
-                    disabled={restaurantIsBlocked}
-                    onChange={(event) =>
-                      setSlug(normalizeSlug(event.target.value))
-                    }
-                    placeholder="meu-restaurante"
-                    className="min-w-0 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
-                  />
-                </div>
-
-                <p className="mt-2 break-all text-xs text-muted-foreground">
-                  Seu cardápio: /cardapio/{restaurant.id}/{slug || "meu-restaurante"}
-                </p>
-
-                {slug !== restaurant.slug && (
-                  <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-700">
-                    Ao salvar um novo link, o endereço e os QR Codes antigos
-                    deixarão de apontar para este cardápio.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <Label>Descrição do restaurante</Label>
-
-                <Textarea
-                  value={description}
-                  disabled={restaurantIsBlocked}
-                  onChange={(event) => setDescription(event.target.value)}
-                  className="mt-2 h-[110px] resize-none border-border bg-background sm:h-[140px]"
-                />
-              </div>
-
-              <div className="border-t border-border pt-6">
-                <div className="flex flex-col items-center text-center">
-                  <Label className="text-base font-semibold">
-                    Logo do restaurante
-                  </Label>
-
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Essa imagem será exibida no seu cardápio público.
-                  </p>
-
-                  {/* PREVIEW */}
-                  <div className="mt-5 flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border border-border bg-muted/40 shadow-sm sm:h-32 sm:w-32">
-                    {logoUrl ? (
-                      <img
-                        src={logoUrl}
-                        alt="Logo do restaurante"
-                        className="h-full w-full object-contain p-2"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center text-muted-foreground">
-                        <Store className="h-8 w-8" />
-
-                        <span className="mt-2 text-xs">Sem logo</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* BOTÕES */}
-                  <div className="mt-5 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
-                    <Label
-                      htmlFor="restaurant-logo-upload"
-                      className={`inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-medium transition hover:border-primary/30 hover:bg-brand-soft sm:w-auto ${
-                        restaurantIsBlocked || logoUploading
-                          ? "pointer-events-none opacity-60"
-                          : ""
-                      }`}
-                    >
-                      {logoUploading ? (
-                        <>
-                          <Loader2 size={16} className="animate-spin" />
-                          Enviando...
-                        </>
-                      ) : (
-                        <>
-                          <Upload size={16} />
-
-                          {logoUrl ? "Alterar logo" : "Enviar logo"}
-                        </>
-                      )}
-                    </Label>
-
-                    <Input
-                      id="restaurant-logo-upload"
-                      type="file"
-                      accept="image/*"
-                      disabled={restaurantIsBlocked || logoUploading}
-                      onChange={handleLogoFileChange}
-                      className="hidden"
-                    />
-
-                    {logoUrl && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={restaurantIsBlocked || logoUploading}
-                        onClick={() => setLogoUrl("")}
-                        className="h-10 w-full rounded-xl border-red-200 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 sm:w-auto"
-                      >
-                        <X size={16} />
-                        Remover logo
-                      </Button>
-                    )}
-                  </div>
-
-                  <p className="mt-4 text-xs text-muted-foreground">
-                    PNG, JPG, JPEG, WEBP ou GIF.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 flex justify-center">
-              <Button
-                onClick={handleSaveRestaurantData}
-                disabled={
-                  loadingRestaurant || restaurantIsBlocked || logoUploading
-                }
-                className="w-full sm:w-auto sm:min-w-[240px]"
-              >
-                <Save size={16} />
-                {loadingRestaurant
-                  ? "Salvando..."
-                  : "Salvar dados do restaurante"}
-              </Button>
-            </div>
-          </div>
-
-          {/* BANNERS */}
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:rounded-3xl sm:p-6">
-            <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <ImagePlus className="h-5 w-5" />
-                </div>
+            {/* DADOS DO RESTAURANTE */}
+            <div hidden={section !== "dados"} className="sv-surface sv-card">
+              <div className="mb-5 flex items-start gap-2 sm:mb-6">
+                <Store className="mt-0.5 h-5 w-5 text-primary" />
 
                 <div>
-                  <h2 className="text-xl font-semibold text-card-foreground">
-                    Banners do cardápio
+                  <h2 className="sv-section-title">
+                    Dados do restaurante
                   </h2>
 
                   <p className="text-sm text-muted-foreground">
-                    Cada banner possui uma versão desktop e uma versão mobile
-                    vinculadas.
+                    Nome, descrição e identidade visual do cardápio.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,0.5fr)]">
+                <div className="min-w-0 space-y-5">
+                <div>
+                  <Label htmlFor="restaurant-name">Nome do restaurante *</Label>
+
+                  <Input
+                    id="restaurant-name"
+                    maxLength={100}
+                    value={name}
+                    disabled={restaurantIsBlocked || loadingRestaurant}
+                    onChange={(event) => setName(event.target.value)}
+                    className="mt-2"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="restaurant-slug">Nome do link *</Label>
+
+                  <div className="mt-2 flex min-w-0 overflow-hidden rounded-xl border border-border bg-card focus-within:ring-2 focus-within:ring-primary/20">
+                    <div className="hidden shrink-0 items-center border-r border-border bg-muted/40 px-3 text-sm text-muted-foreground sm:flex">
+                      /cardapio/
+                    </div>
+
+                    <Input
+                      id="restaurant-slug"
+                      value={slug}
+                      maxLength={80}
+                      disabled={restaurantIsBlocked || loadingRestaurant}
+                      onChange={(event) =>
+                        setSlug(normalizeSlug(event.target.value))
+                      }
+                      placeholder="meu-restaurante"
+                      className="min-w-0 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
+                    />
+                  </div>
+
+                  <p className="mt-2 break-all text-xs text-muted-foreground">
+                    Seu cardápio: /cardapio/{restaurant.id}/{slug || "meu-restaurante"}
                   </p>
 
-                  {!loadingBanners && (
-                    <p className="mt-1 text-xs font-medium text-primary">
-                      {banners.length}{" "}
-                      {banners.length === 1
-                        ? "banner cadastrado"
-                        : "banners cadastrados"}
+                  {slug !== restaurant.slug && (
+                    <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-700">
+                      Ao salvar, o nome do link muda. Atualize o endereço divulgado e confira os QR Codes já impressos.
                     </p>
                   )}
                 </div>
-              </div>
 
-              <Button
-                type="button"
-                onClick={openCreateBannerModal}
-                disabled={restaurantIsBlocked}
-                className="w-full sm:w-auto"
-              >
-                <Plus size={16} />
-                Novo banner
-              </Button>
-            </div>
+                <div>
+                  <Label htmlFor="restaurant-description">Descrição do restaurante</Label>
 
-            {loadingBanners && (
-              <p className="text-sm text-muted-foreground">
-                Carregando banners...
-              </p>
-            )}
+                  <Textarea
+                    id="restaurant-description"
+                    maxLength={500}
+                    value={description}
+                    disabled={restaurantIsBlocked || loadingRestaurant}
+                    onChange={(event) => setDescription(event.target.value)}
+                    className="mt-2 h-[110px] resize-none border-border bg-background sm:h-[140px]"
+                  />
+                </div>
 
-            {!loadingBanners && banners.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-border bg-background p-6 text-center sm:p-10">
-                <ImagePlus className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+                </div>
+                <div className="border-t border-border pt-6 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6">
+                  <div className="flex flex-col items-center text-center">
+                    <Label className="text-base font-semibold">
+                      Logo do restaurante
+                    </Label>
 
-                <p className="font-medium text-foreground">
-                  Nenhum banner cadastrado
-                </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Essa imagem será exibida no seu cardápio público.
+                    </p>
 
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Clique em Novo banner para adicionar o primeiro.
-                </p>
-              </div>
-            )}
-
-            <div className="max-h-[720px] space-y-4 overflow-y-auto pr-1 sm:pr-2 [scrollbar-color:var(--primary)_transparent] [scrollbar-width:thin]">
-              {banners.map((banner, index) => (
-                <div
-                  key={banner.id}
-                  className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm"
-                >
-                  <div className="flex flex-col gap-3 border-b border-border bg-card px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-                    <div>
-                      <p className="font-semibold text-foreground">
-                        Banner {index + 1}
-                      </p>
-
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Dias:{" "}
-                        {formatAvailableWeekdays(banner.available_weekdays)}
-                      </p>
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={restaurantIsBlocked}
-                      onClick={() => handleOpenDeleteBanner(banner)}
-                      className="w-full border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-500/20 sm:w-auto"
-                    >
-                      <Trash2 size={15} />
-                      Excluir banner
-                    </Button>
-                  </div>
-
-                  <div className="grid lg:grid-cols-2">
-                    {/* DESKTOP */}
-                    <div className="border-b border-border p-3 sm:p-4 lg:border-b-0 lg:border-r">
-                      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-2">
-                          <Monitor className="h-5 w-5 text-primary" />
-
-                          <div>
-                            <p className="font-semibold text-foreground">
-                              Desktop
-                            </p>
-
-                            <p className="text-xs text-muted-foreground">
-                              A partir de 768px
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={banner.desktop_is_active}
-                            disabled={restaurantIsBlocked}
-                            onCheckedChange={() => handleToggleDesktop(banner)}
-                          />
-
-                          <span className="text-xs text-muted-foreground">
-                            {banner.desktop_is_active ? "Ativo" : "Inativo"}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="overflow-hidden rounded-xl border border-border bg-card">
+                    {/* PREVIEW */}
+                    <div className="mt-5 flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border border-border bg-muted/40 shadow-sm sm:h-32 sm:w-32">
+                      {logoUrl ? (
                         <img
-                          src={banner.image_url}
-                          alt={`Banner desktop ${index + 1}`}
-                          className="h-32 w-full object-cover sm:h-40"
+                          src={logoUrl}
+                          alt="Logo do restaurante"
+                          className="h-full w-full object-contain p-2"
                         />
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="mt-3 h-9 w-full rounded-xl"
-                        disabled={restaurantIsBlocked}
-                        onClick={() => openDesktopBannerModal(banner)}
-                      >
-                        <Upload size={15} />
-                        Editar desktop
-                      </Button>
-                    </div>
-
-                    {/* MOBILE */}
-                    <div className="p-3 sm:p-4">
-                      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-2">
-                          <Smartphone className="h-5 w-5 text-primary" />
-
-                          <div>
-                            <p className="font-semibold text-foreground">
-                              Mobile
-                            </p>
-
-                            <p className="text-xs text-muted-foreground">
-                              Abaixo de 768px
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={banner.mobile_is_active}
-                            disabled={
-                              restaurantIsBlocked || !banner.mobile_image_url
-                            }
-                            onCheckedChange={() => handleToggleMobile(banner)}
-                          />
-
-                          <span className="text-xs text-muted-foreground">
-                            {banner.mobile_is_active ? "Ativo" : "Inativo"}
-                          </span>
-                        </div>
-                      </div>
-
-                      {banner.mobile_image_url ? (
-                        <div className="overflow-hidden rounded-xl border border-border bg-card">
-                          <img
-                            src={banner.mobile_image_url}
-                            alt={`Banner mobile ${index + 1}`}
-                            className="h-32 w-full object-cover sm:h-40"
-                          />
-                        </div>
                       ) : (
-                        <div className="flex h-32 items-center justify-center rounded-xl border border-dashed border-border bg-card px-4 text-center sm:h-40 sm:px-6">
-                          <div>
-                            <Smartphone className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
+                        <div className="flex flex-col items-center justify-center text-muted-foreground">
+                          <Store className="h-8 w-8" />
 
-                            <p className="text-sm font-medium text-foreground">
-                              Sem versão mobile
-                            </p>
-
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Adicione uma imagem mobile para ativar essa
-                              versão.
-                            </p>
-                          </div>
+                          <span className="mt-2 text-xs">Sem logo</span>
                         </div>
                       )}
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="mt-3 h-9 w-full rounded-xl"
-                        disabled={restaurantIsBlocked}
-                        onClick={() => openMobileBannerModal(banner)}
-                      >
-                        <Upload size={15} />
-                        {banner.mobile_image_url
-                          ? "Editar mobile"
-                          : "Adicionar mobile"}
-                      </Button>
                     </div>
+
+                    {/* BOTÕES */}
+                    <div className="mt-5 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
+                      <Label
+                        htmlFor="restaurant-logo-upload"
+                        className={`inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-medium transition hover:border-primary/30 hover:bg-brand-soft sm:w-auto ${
+                          restaurantIsBlocked || loadingRestaurant || logoUploading
+                            ? "pointer-events-none opacity-60"
+                            : ""
+                        }`}
+                      >
+                        {logoUploading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            Enviando...
+                          </>
+                        ) : (
+                          <>
+                            <Upload size={16} />
+
+                            {logoUrl ? "Alterar logo" : "Enviar logo"}
+                          </>
+                        )}
+                      </Label>
+
+                      <Input
+                        id="restaurant-logo-upload"
+                        type="file"
+                        accept="image/*"
+                        disabled={restaurantIsBlocked || loadingRestaurant || logoUploading}
+                        onChange={handleLogoFileChange}
+                        className="hidden"
+                      />
+
+                      {logoUrl && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={restaurantIsBlocked || loadingRestaurant || logoUploading}
+                          onClick={() => setLogoUrl("")}
+                          className="h-10 w-full rounded-xl border-sv-danger-border bg-sv-danger-soft text-red-600 hover:bg-red-100 hover:text-sv-danger-text sm:w-auto"
+                        >
+                          <X size={16} />
+                          Remover logo
+                        </Button>
+                      )}
+                    </div>
+
+                    <p className="mt-4 text-xs text-muted-foreground">
+                      PNG, JPG, JPEG, WEBP ou GIF.
+                    </p>
                   </div>
                 </div>
-              ))}
+              </div>
+
+              <div className="mt-6 flex justify-center sm:justify-start">
+                <Button
+                  onClick={handleSaveRestaurantData}
+                  disabled={
+                    loadingRestaurant || loadingContact || restaurantIsBlocked || logoUploading
+                  }
+                  className="w-full sm:w-auto sm:min-w-[240px]"
+                >
+                  <Save size={16} />
+                  {loadingRestaurant
+                    ? "Salvando..."
+                    : "Salvar dados do restaurante"}
+                </Button>
+              </div>
             </div>
-          </div>
 
-          {/* CONTATO */}
-          <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-            <div className="mb-5 flex items-start gap-2 sm:mb-6">
-              <Phone className="mt-0.5 h-5 w-5 text-primary" />
+            {/* BANNERS */}
+            <div hidden={section !== "banners"} className="sv-surface sv-card">
+              <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <ImagePlus className="h-5 w-5" />
+                  </div>
 
-              <div>
-                <h2 className="text-xl font-semibold text-card-foreground">
-                  Contato e localização
-                </h2>
+                  <div>
+                    <h2 className="sv-section-title">
+                      Banners do cardápio
+                    </h2>
 
+                    <p className="text-sm text-muted-foreground">
+                      Uma imagem vale para celular e computador. Com duas imagens, cada tela usa a sua.
+                    </p>
+
+                    <button type="button" onClick={() => {
+                      setAppearanceScope("Fundos");
+                      navigation.change("aparencia");
+                    }} className="min-h-11 text-left text-sm font-medium text-primary underline underline-offset-4">
+                      Alterar fundo sem imagem
+                    </button>
+
+                    {!loadingBanners && (
+                      <p className="mt-1 text-xs font-medium text-primary">
+                        {banners.length}{" "}
+                        {banners.length === 1
+                          ? "banner cadastrado"
+                          : "banners cadastrados"}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  onClick={openCreateBannerModal}
+                  disabled={restaurantIsBlocked || togglingBanner}
+                  className="w-full sm:w-auto"
+                >
+                  <Plus size={16} />
+                  Novo banner
+                </Button>
+              </div>
+
+              {loadingBanners && (
                 <p className="text-sm text-muted-foreground">
-                  Informações usadas pelo cliente para entrar em contato com o
-                  restaurante.
+                  Carregando banners...
                 </p>
+              )}
+
+              {!loadingBanners && banners.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-border bg-background p-6 text-center sm:p-10">
+                  <ImagePlus className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+
+                  <p className="font-medium text-foreground">
+                    Nenhum banner cadastrado
+                  </p>
+
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Clique em Novo banner para adicionar o primeiro.
+                  </p>
+                </div>
+              )}
+
+              <div className="space-y-4 sm:max-h-[720px] sm:overflow-y-auto sm:pr-2 [scrollbar-color:var(--primary)_transparent] [scrollbar-width:thin]">
+                {banners.map((banner, index) => (
+                  <div
+                    key={banner.id}
+                    className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm"
+                  >
+                    <div className="flex flex-col gap-3 border-b border-border bg-card px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                      <div>
+                        <p className="font-semibold text-foreground">
+                          Banner {index + 1}
+                        </p>
+
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Dias:{" "}
+                          {formatAvailableWeekdays(banner.available_weekdays)}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" variant="outline" size="sm" disabled={restaurantIsBlocked || togglingBanner}
+                          onClick={() => openEditBannerModal(banner)}>Editar banner</Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={restaurantIsBlocked || togglingBanner}
+                          onClick={() => handleOpenDeleteBanner(banner)}
+                          className="w-full border-sv-danger-border bg-sv-danger-soft text-sv-danger-text sm:w-auto"
+                        >
+                          <Trash2 size={15} />
+                          Excluir banner
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="grid gap-4 p-4 sm:grid-cols-2">
+                      {(hasTwoImages(banner) ? ["desktop", "mobile"] as const : ["both"] as const).map(device => {
+                        const shared = device === "both";
+                        const mobile = device === "mobile";
+                        const active = shared ? banner.desktop_is_active || banner.mobile_is_active :
+                          mobile ? banner.mobile_is_active : banner.desktop_is_active;
+                        const label = shared ? "Computador e celular" : mobile ? "Celular" : "Computador";
+                        const Icon = mobile ? Smartphone : Monitor;
+                        return (
+                          <div key={device} className="min-w-0 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="flex items-center gap-2 text-sm font-medium">
+                                <Icon size={18} className="text-primary" aria-hidden="true" />{label}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <Switch checked={active} disabled={restaurantIsBlocked || togglingBanner}
+                                  aria-label={"Exibir banner " + (index + 1) + " em " + label}
+                                  onCheckedChange={value => toggleBanner(banner, device, value)} />
+                                <span className="text-xs text-muted-foreground">{active ? "Ativo" : "Inativo"}</span>
+                              </div>
+                            </div>
+                            <img src={mobile ? banner.mobile_image_url ?? banner.image_url : banner.image_url}
+                              alt={"Banner " + (index + 1) + " — " + label}
+                              className={`w-full rounded-xl border border-border bg-muted object-cover ${mobile ? "aspect-[8/3]" : "aspect-[4/1]"}`} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div className="grid gap-4 sm:gap-5 md:grid-cols-2">
-              <div>
-                <Label>WhatsApp do restaurante *</Label>
+            {/* CONTATO */}
+            <div hidden={section !== "contato"} className="sv-surface sv-card">
+              <div className="mb-5 flex items-start gap-2 sm:mb-6">
+                <Phone className="mt-0.5 h-5 w-5 text-primary" />
 
-                <div className="relative mt-2">
-                  <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <div>
+                  <h2 className="sv-section-title">
+                    Contato e localização
+                  </h2>
 
-                  <Input
-                    value={whatsapp}
-                    disabled={restaurantIsBlocked}
-                    onChange={(event) => setWhatsapp(event.target.value)}
-                    className="pl-10"
-                  />
+                  <p className="text-sm text-muted-foreground">
+                    Informações usadas pelo cliente para entrar em contato com o
+                    restaurante.
+                  </p>
                 </div>
               </div>
 
-              <div>
-                <Label>Telefone</Label>
+              <div className="grid gap-4 sm:gap-5 md:grid-cols-2">
+                <div>
+                  <Label htmlFor="restaurant-whatsapp">WhatsApp do restaurante</Label>
 
-                <div className="relative mt-2">
-                  <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <div className="relative mt-2">
+                    <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
-                  <Input
-                    value={phone}
-                    disabled={restaurantIsBlocked}
-                    onChange={(event) => setPhone(event.target.value)}
-                    className="pl-10"
-                  />
+                    <Input
+                      id="restaurant-whatsapp"
+                      maxLength={20}
+                      type="tel"
+                      value={whatsapp}
+                      disabled={restaurantIsBlocked || loadingContact}
+                      onChange={(event) => setWhatsapp(event.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="restaurant-phone">Telefone</Label>
+
+                  <div className="relative mt-2">
+                    <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+                    <Input
+                      id="restaurant-phone"
+                      maxLength={20}
+                      type="tel"
+                      value={phone}
+                      disabled={restaurantIsBlocked || loadingContact}
+                      onChange={(event) => setPhone(event.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="restaurant-address">Endereço</Label>
+
+                  <div className="relative mt-2">
+                    <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+                    <Input
+                      id="restaurant-address"
+                      maxLength={200}
+                      value={address}
+                      disabled={restaurantIsBlocked || loadingContact}
+                      onChange={(event) => setAddress(event.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="restaurant-openingHours">Horário de funcionamento</Label>
+
+                  <div className="relative mt-2">
+                    <Clock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+                    <Input
+                      id="restaurant-openingHours"
+                      maxLength={150}
+                      value={openingHours}
+                      disabled={restaurantIsBlocked || loadingContact}
+                      onChange={(event) => setOpeningHours(event.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <Label>Endereço</Label>
-
-                <div className="relative mt-2">
-                  <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
-                  <Input
-                    value={address}
-                    disabled={restaurantIsBlocked}
-                    onChange={(event) => setAddress(event.target.value)}
-                    className="pl-10"
-                  />
-                </div>
+              <div className="mt-6 flex justify-center sm:justify-start">
+                <Button
+                  onClick={handleSaveContactData}
+                  disabled={loadingContact || loadingRestaurant || restaurantIsBlocked}
+                  className="w-full sm:w-auto sm:min-w-[240px]"
+                >
+                  <Save size={16} />
+                  {loadingContact
+                    ? "Salvando..."
+                    : "Salvar contato e localização"}
+                </Button>
               </div>
-
-              <div>
-                <Label>Horário de funcionamento</Label>
-
-                <div className="relative mt-2">
-                  <Clock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
-                  <Input
-                    value={openingHours}
-                    disabled={restaurantIsBlocked}
-                    onChange={(event) => setOpeningHours(event.target.value)}
-                    className="pl-10"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 flex justify-center">
-              <Button
-                onClick={handleSaveContactData}
-                disabled={loadingContact || restaurantIsBlocked}
-                className="w-full sm:w-auto sm:min-w-[240px]"
-              >
-                <Save size={16} />
-                {loadingContact
-                  ? "Salvando..."
-                  : "Salvar contato e localização"}
-              </Button>
             </div>
           </div>
-        </div>
         </div>
       </section>
 
@@ -1246,15 +1054,15 @@ export default function MenuSettingsPage() {
       <Dialog
         open={bannerModalOpen}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && !savingBanner && !isUploading) {
             closeBannerModal();
           }
         }}
       >
-        <DialogContent className="!flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border-border bg-card p-0 sm:h-auto sm:max-h-[92vh] sm:w-[calc(100vw-2rem)] sm:rounded-3xl sm:!max-w-4xl">
+        <DialogContent width="wide">
           {/* CABEÇALHO */}
-          <DialogHeader className="shrink-0 border-b border-border px-4 pb-4 pt-5 sm:px-8 sm:pb-5 sm:pt-6">
-            <DialogTitle className="pr-8 text-xl font-bold sm:text-2xl">
+          <DialogHeader>
+            <DialogTitle>
               {modalTitle}
             </DialogTitle>
 
@@ -1264,273 +1072,27 @@ export default function MenuSettingsPage() {
           </DialogHeader>
 
           {/* CONTEÚDO COM SCROLL */}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-6">
+          <DialogBody>
             <div className="space-y-7">
-              {/* DESKTOP + MOBILE */}
-              <div
-                className={
-                  bannerModalMode === "create"
-                    ? "grid gap-4 md:grid-cols-2 sm:gap-5"
-                    : "grid gap-5"
-                }
-              >
-                {/* DESKTOP */}
-                {(bannerModalMode === "create" ||
-                  bannerModalMode === "desktop") && (
-                  <div className="rounded-2xl border border-border bg-background p-4 sm:p-5">
-                    <div className="mb-4 flex items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
-                        <Monitor className="h-5 w-5" />
-                      </div>
-
-                      <div>
-                        <p className="font-semibold text-foreground">
-                          Versão desktop
-                        </p>
-
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Exibida em telas com 768px ou mais.
-                        </p>
-                      </div>
-                    </div>
-
-                    {bannerImageUrl ? (
-                      <div className="relative overflow-hidden rounded-2xl border border-border bg-card">
-                        <img
-                          src={bannerImageUrl}
-                          alt="Prévia desktop"
-                          className="aspect-[16/6] w-full object-cover"
-                        />
-
-                        <div className="absolute right-3 top-3">
-                          <Label
-                            htmlFor="modal-banner-desktop"
-                            className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-xl bg-black/75 px-3 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-black"
-                          >
-                            <Upload size={14} />
-                            Alterar
-                          </Label>
-                        </div>
-                      </div>
-                    ) : (
-                      <Label
-                        htmlFor="modal-banner-desktop"
-                        className={`flex min-h-[150px] w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-card px-4 py-5 text-center transition hover:border-primary/40 hover:bg-brand-soft/30 sm:aspect-[16/6] sm:min-h-0 sm:px-6 ${
-                          bannerUploading
-                            ? "pointer-events-none opacity-60"
-                            : ""
-                        }`}
-                      >
-                        {bannerUploading ? (
-                          <>
-                            <Loader2 className="mb-3 h-6 w-6 animate-spin text-primary" />
-
-                            <p className="text-sm font-semibold">
-                              Enviando imagem...
-                            </p>
-                          </>
-                        ) : (
-                          <>
-                            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-primary">
-                              <Upload className="h-5 w-5" />
-                            </div>
-
-                            <p className="text-sm font-semibold text-foreground">
-                              Escolher imagem desktop
-                            </p>
-
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              PNG, JPG, JPEG, WEBP ou GIF
-                            </p>
-                          </>
-                        )}
-                      </Label>
-                    )}
-
-                    <Input
-                      id="modal-banner-desktop"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleBannerFileChange}
-                      className="hidden"
-                    />
-                  </div>
-                )}
-
-                {/* MOBILE */}
-                {(bannerModalMode === "create" ||
-                  bannerModalMode === "mobile") && (
-                  <div className="rounded-2xl border border-border bg-background p-4 sm:p-5">
-                    <div className="mb-4 flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
-                          <Smartphone className="h-5 w-5" />
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-semibold text-foreground">
-                              Versão mobile
-                            </p>
-
-                            {bannerModalMode === "create" && (
-                              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                Opcional
-                              </span>
-                            )}
-                          </div>
-
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            Exibida em telas abaixo de 768px.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {bannerMobileImageUrl ? (
-                      <>
-                        <div className="relative overflow-hidden rounded-2xl border border-border bg-card">
-                          <img
-                            src={bannerMobileImageUrl}
-                            alt="Prévia mobile"
-                            className="aspect-[16/6] w-full object-cover"
-                          />
-
-                          <div className="absolute right-3 top-3 flex gap-2">
-                            <Label
-                              htmlFor="modal-banner-mobile"
-                              className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-xl bg-black/75 px-3 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-black"
-                            >
-                              <Upload size={14} />
-                              Alterar
-                            </Label>
-
-                            <button
-                              type="button"
-                              onClick={() => setBannerMobileImageUrl("")}
-                              className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 text-white transition hover:bg-red-700"
-                            >
-                              <X size={15} />
-                            </button>
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <Label
-                        htmlFor="modal-banner-mobile"
-                        className={`flex min-h-[150px] w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-card px-4 py-5 text-center transition hover:border-primary/40 hover:bg-brand-soft/30 sm:aspect-[16/6] sm:min-h-0 sm:px-6 ${
-                          bannerMobileUploading
-                            ? "pointer-events-none opacity-60"
-                            : ""
-                        }`}
-                      >
-                        {bannerMobileUploading ? (
-                          <>
-                            <Loader2 className="mb-3 h-6 w-6 animate-spin text-primary" />
-
-                            <p className="text-sm font-semibold">
-                              Enviando imagem...
-                            </p>
-                          </>
-                        ) : (
-                          <>
-                            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-primary">
-                              <Smartphone className="h-5 w-5" />
-                            </div>
-
-                            <p className="text-sm font-semibold text-foreground">
-                              Adicionar imagem mobile
-                            </p>
-
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Recomendado para uma melhor experiência no celular
-                            </p>
-                          </>
-                        )}
-                      </Label>
-                    )}
-
-                    <Input
-                      id="modal-banner-mobile"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleBannerMobileFileChange}
-                      className="hidden"
-                    />
-                  </div>
-                )}
+              <p className="text-sm text-muted-foreground">
+                A imagem preenche a largura da tela e pode sofrer cortes. Centralize textos e deixe a parte inferior esquerda livre para o logo.
+              </p>
+              <div className="grid gap-4 md:grid-cols-2">
+                <BannerImageField label="Computador" url={bannerImageUrl} fallback={bannerMobileImageUrl}
+                  busy={isUploading || savingBanner} uploading={bannerUploading}
+                  onUpload={handleBannerFileChange} onRemove={() => setBannerImageUrl("")} />
+                <BannerImageField label="Celular" url={bannerMobileImageUrl} fallback={bannerImageUrl}
+                  busy={isUploading || savingBanner} uploading={bannerMobileUploading}
+                  onUpload={handleBannerMobileFileChange} onRemove={() => setBannerMobileImageUrl("")} />
               </div>
 
-              {/* DIAS */}
-              <div className="rounded-2xl border border-border bg-background p-4 sm:p-5">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <Label className="text-base font-semibold">
-                      Dias de exibição <span className="text-red-500">*</span>
-                    </Label>
-
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Esses dias valem para o banner inteiro.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={selectAllBannerWeekdays}
-                    >
-                      Todos os dias
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={selectBusinessBannerWeekdays}
-                    >
-                      Segunda a sexta
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
-                  {WEEKDAYS.map((day) => {
-                    const selected = bannerAvailableWeekdays.includes(
-                      day.value,
-                    );
-
-                    return (
-                      <button
-                        key={day.value}
-                        type="button"
-                        onClick={() => toggleBannerWeekday(day.value)}
-                        className={`rounded-xl border px-2 py-3 text-sm font-semibold transition ${
-                          selected
-                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                            : "border-border bg-card text-muted-foreground hover:border-primary/30 hover:bg-brand-soft/40 hover:text-foreground"
-                        }`}
-                      >
-                        {day.short}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <p className="mt-3 text-xs text-muted-foreground">
-                  {bannerAvailableWeekdays.length}{" "}
-                  {bannerAvailableWeekdays.length === 1
-                    ? "dia selecionado"
-                    : "dias selecionados"}
-                </p>
+              <div className="rounded-2xl border border-border bg-background p-4">
+                <WeekdayPicker value={bannerAvailableWeekdays} onChange={setBannerAvailableWeekdays}
+                  disabled={savingBanner || isUploading} description="Os dias selecionados valem para as duas versões do banner." />
               </div>
             </div>
-          </div>
-
-          {/* RODAPÉ */}
-          <div className="shrink-0 border-t border-border bg-card px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-8 sm:py-4">
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          </DialogBody>
+          <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -1547,6 +1109,7 @@ export default function MenuSettingsPage() {
                 disabled={
                   savingBanner ||
                   isUploading ||
+                  (!bannerImageUrl && !bannerMobileImageUrl) ||
                   bannerAvailableWeekdays.length === 0
                 }
                 className="h-11 w-full rounded-xl px-5 sm:w-auto"
@@ -1555,20 +1118,22 @@ export default function MenuSettingsPage() {
 
                 {savingBanner
                   ? "Salvando..."
-                  : bannerModalMode === "create"
+                  : !selectedBanner
                     ? "Cadastrar banner"
                     : "Salvar alterações"}
               </Button>
-            </div>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <ConfirmDialog
         open={deleteBannerOpen}
-        onOpenChange={setDeleteBannerOpen}
+        onOpenChange={open => {
+          setDeleteBannerOpen(open);
+          if (!open && !deletingBanner) setSelectedBanner(null);
+        }}
         title="Excluir banner"
-        description="Tem certeza que deseja excluir este banner? As versões desktop e mobile serão removidas juntas."
+        description="Tem certeza de que deseja excluir este banner? As versões desktop e mobile serão removidas juntas."
         type="danger"
         confirmText="Excluir"
         loading={deletingBanner}

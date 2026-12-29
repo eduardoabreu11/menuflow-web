@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 
 import {
   BookOpen,
+  ChevronDown,
   CreditCard,
   ExternalLink,
   Folder,
@@ -17,10 +18,11 @@ import {
   Menu,
   Settings,
   ShoppingBag,
-   Store,
+  Store,
   X,
 } from "lucide-react";
 
+import { menuSections, settingsSections, sectionHref, type MenuNavigation } from "../cardapio/sections";
 import { useLogout } from "@/hooks/useLogout";
 
 import {
@@ -37,8 +39,8 @@ const menuItems = [
   {
   label: "Meus Restaurantes",
   href: "/admin/restaurantes",
-  icon: Store,
-},
+    icon: Store,
+  },
   {
     label: "Cardápio",
     href: "/admin/cardapio",
@@ -73,6 +75,7 @@ const menuItems = [
 ];
 
 type SidebarContentProps = {
+  menuNavigation?: MenuNavigation;
   pathname: string;
   restaurant: Restaurant | null;
   logoutLoading: boolean;
@@ -82,6 +85,7 @@ type SidebarContentProps = {
 };
 
 function SidebarContent({
+  menuNavigation,
   pathname,
   restaurant,
   logoutLoading,
@@ -89,6 +93,7 @@ function SidebarContent({
   onCloseMobile,
   onLogout,
 }: SidebarContentProps) {
+  const [expanded, setExpanded] = useState(true);
   const publicMenuHref = restaurant
     ? `/cardapio/${restaurant.id}/${restaurant.slug}`
     : null;
@@ -108,7 +113,7 @@ function SidebarContent({
   return (
     <>
       {/* LOGO */}
-      <div className="flex h-[72px] items-center justify-between px-2">
+      <div className="flex h-[72px] shrink-0 items-center justify-between px-2">
         <Image
           src="/logo.png"
           alt="Serviu"
@@ -122,7 +127,7 @@ function SidebarContent({
           <button
             type="button"
             onClick={onCloseMobile}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
             aria-label="Fechar menu"
           >
             <X size={21} />
@@ -131,11 +136,57 @@ function SidebarContent({
       </div>
 
       {/* MENU */}
-      <nav className="mt-5 flex flex-1 flex-col gap-1.5 overflow-y-auto">
+      <nav className="mt-5 flex flex-1 flex-col gap-1.5 overflow-y-auto [@media(max-height:480px)]:flex-none">
         {menuItems.map((item) => {
           const Icon = item.icon;
           const active =
             isItemActive(item.href);
+
+          const sections = item.href === "/admin/cardapio" ? menuSections :
+            item.href === "/admin/configuracoes" ? settingsSections : null;
+          if (sections) {
+            const submenuId = item.href.split("/").pop() + (mobile ? "-submenu-mobile" : "-submenu-desktop");
+            const parentClass = "flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors";
+            const icon = <Icon size={18} aria-hidden="true" />;
+            return (
+              <div key={item.href} className="shrink-0">
+                {active ? (
+                  <button type="button" aria-expanded={expanded} aria-controls={submenuId}
+                    onClick={() => setExpanded(value => !value)}
+                    className={parentClass + " bg-primary text-primary-foreground shadow-sm"}>
+                    {icon}{item.label}
+                    <ChevronDown size={16} aria-hidden="true"
+                      className={expanded ? "ml-auto rotate-180" : "ml-auto"} />
+                  </button>
+                ) : (
+                  <Link href={item.href} onClick={onCloseMobile}
+                    className={parentClass + " text-muted-foreground hover:bg-brand-soft hover:text-brand-soft-foreground"}>
+                    {icon}{item.label}<ChevronDown size={16} className="ml-auto" aria-hidden="true" />
+                  </Link>
+                )}
+                {active && (
+                  <ul id={submenuId} hidden={!expanded} className="ml-5 mt-1.5 space-y-1 border-l border-border pl-2">
+                    {sections.map(({ id, label }) => (
+                      <li key={id}>
+                        <Link href={sectionHref(id, item.href)} aria-current={menuNavigation?.section === id ? "page" : undefined}
+                          className="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm leading-snug text-muted-foreground hover:bg-muted aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-soft-foreground"
+                          onClick={event => {
+                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                            if (menuNavigation && pathname === item.href) {
+                              event.preventDefault();
+                              menuNavigation.change(id);
+                            }
+                            onCloseMobile();
+                          }}>
+                          {label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          }
 
           return (
             <Link
@@ -165,7 +216,7 @@ function SidebarContent({
       </nav>
 
       {/* RODAPÉ */}
-      <div className="space-y-3 border-t border-sidebar-border pt-4">
+      <div className="shrink-0 space-y-3 border-t border-sidebar-border pt-4 pb-[env(safe-area-inset-bottom)]">
         <div className="rounded-2xl border border-sidebar-border bg-muted/60 p-4">
           <div className="mb-2 flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-soft text-primary">
@@ -218,7 +269,10 @@ function SidebarContent({
   );
 }
 
-export default function AdminSidebar() {
+export default function AdminSidebar({ menuNavigation, currentRestaurant }: {
+  menuNavigation?: MenuNavigation;
+  currentRestaurant?: Restaurant;
+} = {}) {
   const pathname = usePathname();
 
   const {
@@ -269,10 +323,11 @@ export default function AdminSidebar() {
   return (
     <>
       {/* DESKTOP */}
-      <aside className="fixed left-0 top-0 z-40 hidden h-screen w-64 flex-col border-r border-sidebar-border bg-sidebar px-4 py-5 lg:flex">
+      <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-64 overflow-y-auto flex-col border-r border-sidebar-border bg-sidebar px-4 py-5 lg:flex">
         <SidebarContent
           pathname={pathname}
-          restaurant={restaurant}
+          restaurant={currentRestaurant ?? restaurant}
+          menuNavigation={menuNavigation}
           logoutLoading={logoutLoading}
           onCloseMobile={closeMobileMenu}
           onLogout={handleSidebarLogout}
@@ -295,7 +350,7 @@ export default function AdminSidebar() {
           onClick={() =>
             setMobileOpen(true)
           }
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-background text-foreground shadow-sm transition hover:bg-muted"
+          className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-background text-foreground shadow-sm transition hover:bg-muted"
           aria-label="Abrir menu"
           aria-expanded={mobileOpen}
         >
@@ -307,6 +362,7 @@ export default function AdminSidebar() {
       <button
         type="button"
         aria-label="Fechar menu"
+        tabIndex={mobileOpen ? 0 : -1}
         onClick={closeMobileMenu}
         className={`fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] transition-opacity duration-200 lg:hidden ${
           mobileOpen
@@ -317,16 +373,18 @@ export default function AdminSidebar() {
 
       {/* DRAWER MOBILE */}
       <aside
-        className={`fixed inset-y-0 left-0 z-[60] flex w-[min(86vw,320px)] flex-col border-r border-sidebar-border bg-sidebar px-4 py-4 shadow-2xl transition-transform duration-200 ease-out lg:hidden ${
+        className={`fixed inset-y-0 left-0 z-[60] flex w-[min(86vw,320px)] flex-col overflow-y-auto overscroll-contain border-r border-sidebar-border bg-sidebar px-4 py-4 shadow-2xl transition-transform duration-200 ease-out lg:hidden ${
           mobileOpen
             ? "translate-x-0"
             : "-translate-x-full"
         }`}
         aria-hidden={!mobileOpen}
+        inert={!mobileOpen}
       >
         <SidebarContent
           pathname={pathname}
-          restaurant={restaurant}
+          restaurant={currentRestaurant ?? restaurant}
+          menuNavigation={menuNavigation}
           logoutLoading={logoutLoading}
           mobile
           onCloseMobile={closeMobileMenu}
