@@ -93,7 +93,7 @@ function SidebarContent({
   onCloseMobile,
   onLogout,
 }: SidebarContentProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(pathname);
   const publicMenuHref = restaurant
     ? `/cardapio/${restaurant.id}/${restaurant.slug}`
     : null;
@@ -101,6 +101,17 @@ function SidebarContent({
   const publicMenuLabel = restaurant
     ? `serviu.com.br/cardapio/${restaurant.id}/${restaurant.slug}`
     : "Nenhum restaurante selecionado";
+
+  const logo = (
+    <Image
+      src="/logo.png"
+      alt="Serviu"
+      width={150}
+      height={60}
+      priority
+      className="h-auto w-[142px] object-contain"
+    />
+  );
 
   function isItemActive(href: string) {
     if (href === "/admin") {
@@ -114,14 +125,10 @@ function SidebarContent({
     <>
       {/* LOGO */}
       <div className="flex h-[72px] shrink-0 items-center justify-between px-2">
-        <Image
-          src="/logo.png"
-          alt="Serviu"
-          width={150}
-          height={60}
-          priority
-          className="h-auto w-[142px] object-contain"
-        />
+        <Link href="/admin" aria-label="Serviu — início do painel" onClick={onCloseMobile}
+          className="flex min-h-11 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-primary">
+          {logo}
+        </Link>
 
         {mobile && (
           <button
@@ -147,43 +154,38 @@ function SidebarContent({
           if (sections) {
             const submenuId = item.href.split("/").pop() + (mobile ? "-submenu-mobile" : "-submenu-desktop");
             const parentClass = "flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors";
-            const icon = <Icon size={18} aria-hidden="true" />;
+            const expanded = expandedGroup === item.href;
             return (
               <div key={item.href} className="shrink-0">
-                {active ? (
-                  <button type="button" aria-expanded={expanded} aria-controls={submenuId}
-                    onClick={() => setExpanded(value => !value)}
-                    className={parentClass + " bg-primary text-primary-foreground shadow-sm"}>
-                    {icon}{item.label}
-                    <ChevronDown size={16} aria-hidden="true"
-                      className={expanded ? "ml-auto rotate-180" : "ml-auto"} />
-                  </button>
-                ) : (
-                  <Link href={item.href} onClick={onCloseMobile}
-                    className={parentClass + " text-muted-foreground hover:bg-brand-soft hover:text-brand-soft-foreground"}>
-                    {icon}{item.label}<ChevronDown size={16} className="ml-auto" aria-hidden="true" />
-                  </Link>
-                )}
-                {active && (
-                  <ul id={submenuId} hidden={!expanded} className="ml-5 mt-1.5 space-y-1 border-l border-border pl-2">
-                    {sections.map(({ id, label }) => (
-                      <li key={id}>
-                        <Link href={sectionHref(id, item.href)} aria-current={menuNavigation?.section === id ? "page" : undefined}
-                          className="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm leading-snug text-muted-foreground hover:bg-muted aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-soft-foreground"
-                          onClick={event => {
-                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                            if (menuNavigation && pathname === item.href) {
-                              event.preventDefault();
-                              menuNavigation.change(id);
-                            }
-                            onCloseMobile();
-                          }}>
-                          {label}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <button type="button" aria-expanded={expanded} aria-controls={submenuId}
+                  onClick={() => setExpandedGroup(current => current === item.href ? null : item.href)}
+                  className={parentClass + (active
+                    ? " bg-primary text-primary-foreground shadow-sm"
+                    : " text-muted-foreground hover:bg-brand-soft hover:text-brand-soft-foreground")}>
+                  <Icon size={18} aria-hidden="true" />
+                  {item.label}
+                  <ChevronDown size={16} aria-hidden="true"
+                    className={expanded ? "ml-auto rotate-180" : "ml-auto"} />
+                </button>
+                <ul id={submenuId} hidden={!expanded} className="ml-5 mt-1.5 space-y-1 border-l border-border pl-2">
+                  {sections.map(({ id, label }) => (
+                    <li key={id}>
+                      <Link href={sectionHref(id, item.href)}
+                        aria-current={active && menuNavigation?.section === id ? "page" : undefined}
+                        className="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm leading-snug text-muted-foreground hover:bg-muted aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-soft-foreground"
+                        onClick={event => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                          if (menuNavigation && pathname === item.href) {
+                            event.preventDefault();
+                            menuNavigation.change(id);
+                          }
+                          onCloseMobile();
+                        }}>
+                        {label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
             );
           }
@@ -325,6 +327,7 @@ export default function AdminSidebar({ menuNavigation, currentRestaurant }: {
       {/* DESKTOP */}
       <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-64 overflow-y-auto flex-col border-r border-sidebar-border bg-sidebar px-4 py-5 lg:flex">
         <SidebarContent
+          key={pathname}
           pathname={pathname}
           restaurant={currentRestaurant ?? restaurant}
           menuNavigation={menuNavigation}
@@ -336,14 +339,17 @@ export default function AdminSidebar({ menuNavigation, currentRestaurant }: {
 
       {/* TOPO MOBILE / TABLET */}
       <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-sidebar-border bg-sidebar/95 px-4 backdrop-blur lg:hidden">
-        <Image
-          src="/logo.png"
-          alt="Serviu"
-          width={120}
-          height={48}
-          priority
-          className="h-auto w-[112px] object-contain"
-        />
+        <Link href="/admin" aria-label="Serviu — início do painel"
+          className="flex min-h-11 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-primary">
+          <Image
+            src="/logo.png"
+            alt="Serviu"
+            width={120}
+            height={48}
+            priority
+            className="h-auto w-[112px] object-contain"
+          />
+        </Link>
 
         <button
           type="button"
@@ -382,6 +388,7 @@ export default function AdminSidebar({ menuNavigation, currentRestaurant }: {
         inert={!mobileOpen}
       >
         <SidebarContent
+          key={mobileOpen ? pathname : "closed"}
           pathname={pathname}
           restaurant={currentRestaurant ?? restaurant}
           menuNavigation={menuNavigation}
